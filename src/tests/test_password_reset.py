@@ -21,11 +21,15 @@ def csrf(client):
         return {"csrf": session["csrf"]}
 
 
-def register(client):
-    client.get("/royxatdan-otish")
-    return client.post("/royxatdan-otish", data={
-        **csrf(client), "name": "Sinov o‘qituvchisi", "email": EMAIL, "password": OLD_PASSWORD,
-    })
+def sign_in_teacher(app, client):
+    admin = app.test_client()
+    admin.get("/kirish")
+    admin.post("/kirish", data={**csrf(admin), "password": "admin-password"}, follow_redirects=True)
+    assert admin.post("/boshqaruv/foydalanuvchi", data={
+        **csrf(admin), "name": "Sinov o‘qituvchisi", "email": EMAIL, "password": OLD_PASSWORD,
+    }).status_code == 303
+    client.get("/kirish")
+    return client.post("/kirish", data={**csrf(client), "email": EMAIL, "password": OLD_PASSWORD})
 
 
 @pytest.fixture
@@ -81,12 +85,12 @@ def emailed_reset_path(sent_messages):
 
 
 def test_email_password_reset_is_private_and_single_use(tmp_path, sent_messages):
-    app = create_app(tmp_path)
+    app = create_app(tmp_path, "admin-password")
     app.testing = True
     owner = app.test_client()
     guest = app.test_client()
 
-    assert register(owner).location == "/panel"
+    assert sign_in_teacher(app, owner).location == "/panel"
     unknown_response = request_reset(guest, "unknown@example.test")
     assert accounts.RESET_NOTICE in unknown_response
     with pytest.raises(Empty):
@@ -122,11 +126,11 @@ def test_email_password_reset_is_private_and_single_use(tmp_path, sent_messages)
 def test_resend_cooldown_and_expired_link(tmp_path, sent_messages, monkeypatch):
     now = [1000]
     monkeypatch.setattr(accounts, "time", lambda: now[0])
-    app = create_app(tmp_path)
+    app = create_app(tmp_path, "admin-password")
     owner = app.test_client()
     guest = app.test_client()
 
-    register(owner)
+    sign_in_teacher(app, owner)
     request_reset(guest)
     first = emailed_reset_path(sent_messages)
     request_reset(guest)
@@ -143,10 +147,10 @@ def test_resend_cooldown_and_expired_link(tmp_path, sent_messages, monkeypatch):
 
 
 def test_profile_password_change_revokes_pending_reset(tmp_path, sent_messages):
-    app = create_app(tmp_path)
+    app = create_app(tmp_path, "admin-password")
     owner = app.test_client()
     guest = app.test_client()
-    register(owner)
+    sign_in_teacher(app, owner)
     request_reset(guest)
     path = emailed_reset_path(sent_messages)
 

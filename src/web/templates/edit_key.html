@@ -3,7 +3,10 @@
 {% block title %}Variant kaliti | OMRChecker{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('exam_detail', exam_id=exam.id) }}#materiallar">{{ exam.title }}</a>
-<header class="page-header"><div><h1>{{ label }} varianti kaliti</h1><p>Kalit o‘zgarsa, shu variantning ballari qayta hisoblanadi.</p></div></header>
+<header class="page-header"><div><h1>{{ label }} varianti kaliti</h1>{% if not read_only %}<p>Kalit o‘zgarsa, shu variantning ballari qayta hisoblanadi.</p>{% endif %}</div></header>
+{% if read_only %}
+<ol class="panel form-panel key-overview">{% for answer in key %}<li><span>{{ loop.index }}.</span> <b>{{ answer }}</b></li>{% endfor %}</ol>
+{% else %}
 <form class="panel form-panel form-width fields" method="post" data-key-form>
   <input type="hidden" name="csrf" value="{{ csrf() }}">
   <input type="hidden" name="version" value="{{ version }}">
@@ -11,4 +14,5 @@
   {{ key_editor(key) }}
   <div><button class="button primary" type="submit">{{ icon('check', 18) }} Kalitni saqlash</button></div>
 </form>
+{% endif %}
 {% endblock %}

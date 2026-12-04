@@ -2,11 +2,11 @@
 {% block title %}{{ group.name if group else 'Yangi guruh' }} · OMRChecker{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('group_catalog') }}">Guruhlarga qaytish</a>
-<header class="page-header"><div><h1>{{ group.name if group else 'Yangi guruh' }}</h1><p>{% if group %}{{ students|length }} o‘quvchi · {{ exams|length }} test{% else %}Excel ro‘yxatidan yoki ism kiritishdan boshlang.{% endif %}</p></div>
-{% if group and not group.archived %}<a class="button primary" href="{{ url_for('new_exam', group=group.id) }}">{{ icon('plus', 18) }} Bu guruhga test</a>{% endif %}</header>
+<header class="page-header"><div><h1>{{ group.name if group else 'Yangi guruh' }}</h1><p>{% if group %}{% if not can_manage %}{{ group.owner_name }} · {% endif %}{{ students|length }} o‘quvchi · {{ exams|length }} test{% else %}Excel ro‘yxatidan yoki ism kiritishdan boshlang.{% endif %}</p></div>
+{% if group and can_manage and not group.archived %}<a class="button primary" href="{{ url_for('new_exam', group=group.id) }}">{{ icon('plus', 18) }} Bu guruhga test</a>{% endif %}</header>
 <div class="editor-layout group-layout">
   <div class="editor-main">
-    {% if not group or not group.archived %}
+    {% if can_manage and (not group or not group.archived) %}
     <section class="panel form-panel fields">
       <h2>{{ 'O‘quvchi qo‘shish' if group else 'Guruh ma’lumotlari' }}</h2>
       <form method="post" enctype="multipart/form-data" class="fields" data-roster>
@@ -20,18 +20,20 @@
     {% endif %}
     {% if group %}
     <section class="panel"><header class="panel-head"><h2>O‘quvchilar</h2><span class="tag">{{ students|length }} ta</span></header>
-      {% for student in students %}<details class="person-row"><summary><span class="student-index">{{ loop.index }}</span><b>{{ student.name }}</b><span>Tahrirlash</span></summary>
+      {% for student in students %}{% if can_manage %}<details class="person-row"><summary><span class="student-index">{{ loop.index }}</span><b>{{ student.name }}</b><span>Tahrirlash</span></summary>
         <form class="person-edit" method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="student" value="{{ student.id }}"><label class="sr-only" for="student-{{ student.id }}">O‘quvchi ismi</label><input id="student-{{ student.id }}" name="name" value="{{ student.name }}" maxlength="80" required><button class="button small" name="action" value="student">Saqlash</button></form>
-      </details>{% endfor %}
+      </details>{% else %}<div class="list-row"><span class="student-index">{{ loop.index }}</span><b>{{ student.name }}</b></div>{% endif %}{% endfor %}
     </section>
     {% endif %}
   </div>
   <aside class="editor-aside">
     {% if group %}
+    {% if can_manage %}
     <section class="panel form-panel fields"><h2>Guruh sozlamalari</h2>
       <form method="post" class="fields"><input type="hidden" name="csrf" value="{{ csrf() }}"><label>Nomi<input name="name" value="{{ group.name }}" required maxlength="80"></label><button class="button small" name="action" value="rename">Nomini saqlash</button></form>
       <form method="post"><input type="hidden" name="csrf" value="{{ csrf() }}"><input type="hidden" name="archived" value="{{ 0 if group.archived else 1 }}"><button class="button small" name="action" value="archive">{{ 'Arxivdan qaytarish' if group.archived else 'Guruhni arxivlash' }}</button></form>
     </section>
+    {% endif %}
     <section class="panel"><header class="panel-head"><h2>Testlar tarixi</h2></header>{% for exam in exams %}<a class="list-row" href="{{ url_for('exam_detail', exam_id=exam.id) }}"><span class="row-copy"><strong>{{ exam.title }}</strong><span>{{ exam.graded }}/{{ exam.total }} baholandi</span></span></a>{% else %}<p class="empty hint">Guruhga hali test tayinlanmagan.</p>{% endfor %}</section>
     {% else %}
     <section class="panel form-panel fields"><h2>Qanday ro‘yxat kiritiladi?</h2><p class="hint">Bitta ustundagi to‘liq ism yoki alohida ism va familiya ustunlari ishlaydi.</p><div class="roster-example"><b>Ism</b><b>Familiya</b><span>Ali</span><span>Valiyev</span><span>Madina</span><span>Karimova</span></div></section>

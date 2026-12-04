@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}{{ user.name }} · OMRChecker{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('dashboard') }}">Boshqaruvga qaytish</a>
+<header class="page-header"><div><h1>{{ user.name }}</h1>{% if user.email %}<p>{{ user.email }}</p>{% endif %}</div></header>
+<div class="dashboard-grid">
+  <section class="panel">
+    <header class="panel-head"><h2>Testlar</h2><span class="tag">{{ exams|length }}</span></header>
+    {% for exam in exams %}<a class="list-row" href="{{ url_for('exam_detail', exam_id=exam.id) }}">
+      <span class="list-icon">{{ icon('paper', 18) }}</span><span class="row-copy"><strong>{{ exam.title }}</strong><span>{{ exam.group_name }} · {{ exam.graded }}/{{ exam.total }} baholandi</span></span>
+      {% if exam.published %}<span class="tag good">E’lon qilingan</span>{% elif exam.reviews %}<span class="tag warn">{{ exam.reviews }} ta shubhali</span>{% endif %}
+    </a>{% else %}<p class="empty hint">Hali test yo‘q.</p>{% endfor %}
+  </section>
+  <section class="panel">
+    <header class="panel-head"><h2>Guruhlar</h2><span class="tag">{{ groups|length }}</span></header>
+    {% for group in groups %}<a class="list-row" href="{{ url_for('group_detail', group_id=group.id) }}">
+      <span class="list-icon blue">{{ icon('users', 18) }}</span><span class="row-copy"><strong>{{ group.name }}</strong><span>{{ group.students_count }} o‘quvchi</span></span>{% if group.archived %}<span class="tag">Arxiv</span>{% endif %}
+    </a>{% else %}<p class="empty hint">Hali guruh yo‘q.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

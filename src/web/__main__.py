@@ -22,10 +22,13 @@ def main():
     os.environ.setdefault("MPLBACKEND", "Agg")
     from .app import create_app
 
-    app = create_app(args.data, os.environ.get("OMR_ADMIN_PASSWORD"), os.environ.get("OMR_SECRET_KEY"),
-                     secure_cookies=args.secure_cookies)
-    if app.config.get("OMR_IMPORT_CODE"):
-        print(f"Avvalgi ma’lumotlarni yangi hisobga ko‘chirish kodi: {app.config['OMR_IMPORT_CODE']}", flush=True)
+    try:
+        app = create_app(args.data, os.environ.get("OMR_ADMIN_PASSWORD"), os.environ.get("OMR_SECRET_KEY"),
+                         secure_cookies=args.secure_cookies, admin_email=os.environ.get("OMR_ADMIN_EMAIL"))
+    except ValueError as error:
+        parser.error(str(error))
+    if not app.config["OMR_ADMIN_READY"]:
+        app.logger.warning("Superadmin hisobini ochish uchun .env faylida OMR_ADMIN_EMAIL va OMR_ADMIN_PASSWORD ni kiriting.")
     app.run(host=args.host, port=args.port, debug=False)
 
 

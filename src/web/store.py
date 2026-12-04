@@ -231,7 +231,7 @@ def insert_exam(db, group_id, title, question_count, variants, question_pdfs, ow
     return exam_id
 
 
-def save_scan(db, exam_id, scan):
+def save_scan(db, exam_id, scan, retry=None):
     with db:
         db.execute("BEGIN IMMEDIATE")
         paper = db.execute(
@@ -242,7 +242,9 @@ def save_scan(db, exam_id, scan):
         published = db.execute("SELECT published FROM exams WHERE id = ?", (exam_id,)).fetchone()[0]
         if published:
             return paper, "closed", None
-        if paper["answers"] is not None:
+        if retry is not None and (paper["score"] is not None or paper["answers"] != retry["answers"]):
+            return paper, "changed", paper["score"]
+        if retry is None and paper["answers"] is not None:
             return paper, "duplicate", paper["score"]
         points = None if "?" in scan.answers else score(scan.answers, paper["answer_key"])
         db.execute(

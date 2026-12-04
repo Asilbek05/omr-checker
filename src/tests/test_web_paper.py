@@ -2,6 +2,7 @@ import io
 import json
 import re
 import sqlite3
+from contextlib import closing
 
 import cv2
 import numpy as np
@@ -38,6 +39,14 @@ def version(client, path):
     response = client.get(path)
     assert response.status_code == 200
     return re.search(r'name="version" value="([a-f0-9]+)"', response.get_data(as_text=True))[1]
+
+
+def login(client, email="", password="test-password"):
+    client.get("/kirish")
+    response = client.post("/kirish", data={**csrf(client), "email": email, "password": password})
+    if response.status_code == 303:
+        client.get(response.location)
+    return response
 
 
 @pytest.mark.parametrize("count", [30, 90])
@@ -107,14 +116,33 @@ def test_scan_review_and_publish(tmp_path, count):
         assert json.loads(second["answers"]) == ["?"] + ["A"] * (count - 1)
         assert second["review_image"] is not None
         review = f"{path}/tekshiruv/{second['code']}"
+        private = f"{path}/natija/{second['code']}"
         public = f"/natija/{second['result_token']}"
         teacher.post(f"{path}/elon", data=csrf(teacher))
         assert student.get(public).status_code == 404
+        assert teacher.get(private).status_code == 404
+        retry = teacher.post(f"{path}/varaq/{second['code']}/qayta", data=csrf(teacher))
+        assert f"qayta={second['code']}#skanerlash" in retry.location
+        assert "Qayta skanerlash" in teacher.get(retry.location).get_data(as_text=True)
+        retry_fields = {"retry_code": second["code"]}
+        invalid_retry = upload(teacher, f"{path}/skan", filled, "batch.pdf", **retry_fields)
+        assert "bir sahifali" in invalid_retry.get_data(as_text=True)
+        wrong_retry = upload(teacher, f"{path}/skan", photo.tobytes(), "other.jpg", **retry_fields)
+        assert "tanlangan o‘quvchining blankasini" in wrong_retry.get_data(as_text=True)
+        pending = db.execute("SELECT answers, review_image FROM papers WHERE code = ?", (second["code"],)).fetchone()
+        assert tuple(pending) == (second["answers"], second["review_image"])
+        with pymupdf.open(stream=filled) as document:
+            document.select([1])
+            reviewed = upload(teacher, f"{path}/skan", document.tobytes(), "retry.pdf", **retry_fields)
+        assert "1 shubhali" in reviewed.get_data(as_text=True)
         review_version = version(teacher, review)
         assert teacher.get(f"{review}/surat").status_code == 200
         assert teacher.post(review, data={**csrf(teacher), "version": review_version, "q1": "B"}).status_code == 303
         row = db.execute("SELECT score, review_image FROM papers WHERE code = ?", (second["code"],)).fetchone()
         assert tuple(row) == (WEIGHTS[count][0], None)
+        assert teacher.get(private).status_code == 200
+        assert student.get(private).status_code == 302
+        assert student.get(public).status_code == 404
 
         group_two = teacher.post("/guruh/yangi", data={**csrf(teacher), "name": "Ikkinchi guruh", "students": "Umida Rasulova"})
         assert group_two.status_code == 303
@@ -140,9 +168,7 @@ def test_manual_entry_and_key_correction(tmp_path):
     app = create_app(tmp_path, "test-password", "test-secret")
     app.testing = True
     teacher = app.test_client()
-    with teacher.session_transaction() as session:
-        session["teacher"] = True
-        session["csrf"] = "test-csrf"
+    assert login(teacher).status_code == 303
     teacher.post("/guruh/yangi", data={**csrf(teacher), "name": "7-A", "students": "Sardor Umarov"})
     exam = teacher.post("/test/yangi", data={
         **csrf(teacher), "group_id": 1, "title": "Matematika", "question_count": 30,
@@ -170,27 +196,39 @@ def test_manual_entry_and_key_correction(tmp_path):
         assert "boshqa oynada" in stale.get_data(as_text=True)
         assert db.execute("SELECT score FROM papers").fetchone()[0] == 20
         teacher.post(f"{path}/elon", data=csrf(teacher))
-        assert teacher.get(edit).status_code == 302
+        assert "Kalitni saqlash" not in teacher.get(edit).get_data(as_text=True)
         assert teacher.get(review).status_code == 302
     finally:
         db.close()
 
 
-def register_account(client, email, **extra):
-    assert client.get("/royxatdan-otish").status_code == 200
-    return client.post("/royxatdan-otish", data={
-        **csrf(client), "name": "Dilshod Karimov", "email": email,
-        "password": "test-local-password", **extra,
-    }, follow_redirects=True)
+def add_account(admin, client, email, name="Dilshod Karimov"):
+    created = admin.post("/boshqaruv/foydalanuvchi", data={
+        **csrf(admin), "name": name, "email": email, "password": "test-local-password",
+    })
+    assert created.status_code == 303
+    assert login(client, email, "test-local-password").location == "/panel"
+    return created.location
 
 
 def test_accounts_demo_and_private_data(tmp_path):
-    app = create_app(tmp_path)
+    app = create_app(tmp_path, "test-password", admin_email="admin@example.test")
     app.testing = True
+    admin = app.test_client()
+    assert login(admin, "admin@example.test").status_code == 303
     owner = app.test_client()
-    registration = register_account(owner, "teacher@example.test")
-    assert registration.request.path == "/panel"
-    assert "Baholash markazi" in registration.get_data(as_text=True)
+    assert owner.get("/royxatdan-otish").location == "/kirish"
+    assert owner.post("/royxatdan-otish", data={"email": "teacher@example.test"}).location == "/kirish"
+    assert owner.post("/boshqaruv/foydalanuvchi", data={"email": "teacher@example.test"}).location == "/kirish"
+    workspace = add_account(admin, owner, "teacher@example.test")
+    assert "Baholash markazi" in owner.get("/panel").get_data(as_text=True)
+    assert owner.get(workspace).status_code == 403
+    assert owner.post("/boshqaruv/foydalanuvchi", data=csrf(owner)).status_code == 403
+    duplicate = admin.post("/boshqaruv/foydalanuvchi", data={
+        **csrf(admin), "email": "TEACHER@example.test", "name": "Boshqa ism", "password": "test-local-password",
+    })
+    assert duplicate.status_code == 409
+    assert "Bu email bilan hisob ochilgan." in duplicate.get_data(as_text=True)
     demo = owner.post("/namuna", data=csrf(owner))
     assert demo.status_code == 303
     path = demo.location.split("#")[0]
@@ -199,11 +237,24 @@ def test_accounts_demo_and_private_data(tmp_path):
     result = owner.post(f"{path}/namuna", data=csrf(owner), follow_redirects=True).get_data(as_text=True)
     assert "Namuna baholandi · 8 / 10 ball." in result
     assert "9-savol" in owner.get(f"{path}/tahlil").get_data(as_text=True)
+    details = admin.get(workspace).get_data(as_text=True)
+    assert "Matematika · namuna" in details and "Namuna guruhi" in details
+    assert "Matematika · namuna" in admin.get("/testlar").get_data(as_text=True)
+    assert "Namuna guruhi" in admin.get("/guruhlar").get_data(as_text=True)
+    assert "Namuna o‘quvchi 1" in admin.get("/guruh/1").get_data(as_text=True)
+    assert admin.post("/guruh/1", data=csrf(admin)).status_code == 403
+    assert admin.get(f"{path}/savollar/A.pdf").status_code == 200
+    assert admin.get(f"{path}/tahlil").status_code == 200
+    assert admin.post(f"{path}/elon", data=csrf(admin)).status_code == 403
+    with closing(connect(tmp_path / "omr.sqlite3")) as db:
+        code = db.execute("SELECT code FROM papers WHERE score IS NOT NULL").fetchone()[0]
+    assert admin.get(f"{path}/natija/{code}").status_code == 200
 
     other = app.test_client()
-    assert register_account(other, "other@example.test").status_code == 200
+    add_account(admin, other, "other@example.test", name="Ikkinchi o‘qituvchi")
     assert other.get(path).status_code == 404
     assert other.get(f"{path}/savollar/A.pdf").status_code == 404
+    assert other.get(f"{path}/natija/{code}").status_code == 404
     assert other.get(f"/test/yangi?copy={path.rsplit('/', 1)[1]}").status_code == 404
     assert "Matematika · namuna" not in other.get("/panel").get_data(as_text=True)
 
@@ -211,13 +262,16 @@ def test_accounts_demo_and_private_data(tmp_path):
     restarted = create_app(tmp_path).test_client()
     restarted.set_cookie("session", signed_in)
     assert restarted.get(path).status_code == 200
+    assert login(create_app(tmp_path).test_client(), "admin@example.test").status_code == 303
 
 
 def test_import_copy_and_individual_packets(tmp_path):
-    app = create_app(tmp_path)
+    app = create_app(tmp_path, "test-password")
     app.testing = True
+    admin = app.test_client()
+    assert login(admin).status_code == 303
     client = app.test_client()
-    register_account(client, "teacher@example.test")
+    add_account(admin, client, "teacher@example.test")
     roster = client.post("/guruh/yangi", data={
         **csrf(client), "name": "9-A", "continue": "1",
         "roster": (io.BytesIO("№,Ism,Familiya\n1,Ali,Valiyev\n2,Madina,Karimova".encode()), "guruh.csv"),
@@ -256,7 +310,7 @@ def test_import_copy_and_individual_packets(tmp_path):
         db.close()
 
 
-def test_legacy_data_moves_only_with_import_code(tmp_path):
+def test_legacy_data_stays_in_admin_workspace(tmp_path):
     path = tmp_path / "omr.sqlite3"
     with sqlite3.connect(path) as legacy:
         legacy.executescript("""
@@ -269,12 +323,11 @@ def test_legacy_data_moves_only_with_import_code(tmp_path):
             INSERT INTO groups VALUES(41, 'Eski guruh');
             INSERT INTO exams(id, group_id, title, question_count) VALUES(54, 41, 'Eski test', 30);
         """)
-    app = create_app(tmp_path)
-    private = app.test_client()
+    app = create_app(tmp_path, "test-password")
+    admin = app.test_client()
+    assert login(admin).status_code == 303
     outsider = app.test_client()
-    assert register_account(outsider, "outsider@example.test").status_code == 200
+    add_account(admin, outsider, "outsider@example.test")
     assert outsider.get("/test/54").status_code == 404
-    import_code = app.config["OMR_IMPORT_CODE"]
-    assert register_account(private, "owner@example.test", import_code=import_code).status_code == 200
-    assert "Eski test" in private.get("/test/54").get_data(as_text=True)
-    assert outsider.get("/test/54").status_code == 404
+    assert "Eski test" in admin.get("/test/54").get_data(as_text=True)
+    assert "Eski guruh" in admin.get("/boshqaruv/foydalanuvchi/0").get_data(as_text=True)

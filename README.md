@@ -10,10 +10,13 @@ Python 3.11 or later is required.
 python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 cp .env.example .env
-.venv/bin/python -m src.web
 ```
 
-Open [the local dashboard](http://127.0.0.1:8000), create an account, and try the sample exam. The app reads settings from `.env` and keeps its SQLite data in `.omr-data/` by default. Live camera access requires localhost or HTTPS.
+Set `OMR_ADMIN_EMAIL` and `OMR_ADMIN_PASSWORD` in `.env` and run `.venv/bin/python -m src.web`. The first startup stores the superadmin password as a hash. Use the account settings or email recovery to change it.
+
+Sign in at [the local dashboard](http://127.0.0.1:8000). In **Boshqaruv → Foydalanuvchi qo‘shish**, create a teacher account and give the teacher their email and initial password. Teachers can change their password under **Sozlamalar**. Superadmin can open each account’s workspace, see its groups, exams, and scores, and export reports. Teachers manage their own exams.
+
+SQLite data is stored in `.omr-data/` by default. Older shared groups and exams appear in the superadmin workspace. Live camera access requires localhost or HTTPS.
 
 ## Password recovery
 

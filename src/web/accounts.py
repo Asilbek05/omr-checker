@@ -1,4 +1,3 @@
-import hmac
 import re
 import sqlite3
 from collections import deque
@@ -20,13 +19,14 @@ RESET_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 RESET_NOTICE = "Agar email hisobga bog‘langan bo‘lsa, tiklash havolasi yuboriladi."
 
 
-def current_account(db, legacy_enabled):
+ADMIN_ID = 0
+
+
+def current_account(db):
     teacher = session.get("teacher")
-    if type(teacher) is bool and teacher and legacy_enabled:
-        return db().execute("SELECT * FROM accounts WHERE id = 0").fetchone()
-    if type(teacher) is int and teacher > 0:
+    if type(teacher) is int:
         return db().execute(
-            "SELECT * FROM accounts WHERE id = ? AND session_version = ?",
+            "SELECT * FROM accounts WHERE id = ? AND session_version = ? AND password_hash != ''",
             (teacher, session.get("version")),
         ).fetchone()
     return None
@@ -35,7 +35,7 @@ def current_account(db, legacy_enabled):
 def sign_in(account):
     session.clear()
     session.permanent = True
-    session["teacher"] = account["id"] if account["id"] else True
+    session["teacher"] = account["id"]
     session["version"] = account["session_version"]
 
 
@@ -51,11 +51,37 @@ def validate_password(password):
         raise ValueError("8–128 belgili parol kiriting.")
 
 
-def install_accounts(app, db, legacy_password):
+def checked_email(raw):
+    email = raw.strip().casefold()
+    if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        raise ValueError("Email manzilini to‘g‘ri kiriting.")
+    return email
+
+
+def initialize_admin(connection, password, email):
+    admin = connection.execute("SELECT email, password_hash FROM accounts WHERE id = ?", (ADMIN_ID,)).fetchone()
+    try:
+        with connection:
+            if not admin["password_hash"]:
+                if not password:
+                    return False
+                validate_password(password)
+                connection.execute("""
+                    UPDATE accounts SET name = 'Superadmin', email = ?, password_hash = ?
+                    WHERE id = ? AND password_hash = ''
+                """, (checked_email(email) if email else "", generate_password_hash(password), ADMIN_ID))
+            elif not admin["email"] and email:
+                connection.execute("UPDATE accounts SET email = ? WHERE id = ? AND email = ''",
+                                   (checked_email(email), ADMIN_ID))
+    except sqlite3.IntegrityError as error:
+        raise ValueError("Superadmin uchun boshqa hisoblarda ishlatilmagan email kiriting.") from error
+    return True
+
+
+def install_accounts(app, db):
     smtp_settings = SMTPSettings.from_environment()
     mailer = PasswordResetMailer(smtp_settings, app.logger) if smtp_settings else None
     app.config["PASSWORD_RESET_ENABLED"] = mailer is not None
-    legacy_hash = generate_password_hash(legacy_password) if legacy_password else None
     dummy_hash = generate_password_hash(token_urlsafe(24))
     attempts = deque(maxlen=400)
     attempts_lock = Lock()
@@ -74,7 +100,7 @@ def install_accounts(app, db, legacy_password):
         return True
 
     def lookup(email):
-        return db().execute("SELECT * FROM accounts WHERE email = ? AND id > 0", (email,)).fetchone()
+        return db().execute("SELECT * FROM accounts WHERE email = ? AND password_hash != ''", (email,)).fetchone()
 
     @app.route("/kirish", methods=["GET", "POST"])
     def login():
@@ -84,60 +110,31 @@ def install_accounts(app, db, legacy_password):
             email = request.form.get("email", "").strip().casefold()[:254]
             supplied = request.form.get("password", "")
             if allow_attempt(email):
-                account = lookup(email) if email else None
-                candidate = account["password_hash"] if account else (legacy_hash if not email else None)
-                valid = len(supplied) <= 512 and check_password_hash(candidate or dummy_hash, supplied)
-                if valid and candidate:
-                    sign_in(account or db().execute("SELECT * FROM accounts WHERE id = 0").fetchone())
+                account = lookup(email)
+                candidate = account["password_hash"] if account else dummy_hash
+                valid = len(supplied) <= 128 and check_password_hash(candidate, supplied)
+                if valid and account:
+                    sign_in(account)
                     return redirect(destination(), 303)
                 flash("Email yoki parol xato.", "error")
             else:
                 flash("Urinishlar ko‘payib ketdi. Besh daqiqadan keyin qayta urinib ko‘ring.", "error")
-        return render_template("login.html", allow_legacy=bool(legacy_hash), next_page=destination())
+        admin = db().execute("SELECT email, password_hash FROM accounts WHERE id = ?", (ADMIN_ID,)).fetchone()
+        return render_template("login.html", allow_empty_email=bool(admin["password_hash"] and not admin["email"]),
+                               next_page=destination())
 
     @app.route("/royxatdan-otish", methods=["GET", "POST"])
     def register():
-        if g.account is not None:
-            return redirect(url_for("dashboard"))
-        import_code = db().execute("SELECT value FROM app_settings WHERE key = 'legacy_import'").fetchone()
-        if request.method == "POST":
-            try:
-                name = checked_title(request.form.get("name", ""), "Ism")
-                email = request.form.get("email", "").strip().casefold()
-                if len(email) > 254 or not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-                    raise ValueError("Email manzilini to‘g‘ri kiriting.")
-                if not allow_attempt(email):
-                    raise ValueError("Besh daqiqadan keyin qayta urinib ko‘ring.")
-                password = request.form.get("password", "")
-                validate_password(password)
-                supplied = request.form.get("import_code", "").strip()
-                password_hash = generate_password_hash(password)
-                with db() as connection:
-                    connection.execute("BEGIN IMMEDIATE")
-                    if supplied:
-                        current = connection.execute("SELECT value FROM app_settings WHERE key = 'legacy_import'").fetchone()
-                        if current is None or not hmac.compare_digest(current[0].encode(), supplied.encode()):
-                            raise ValueError("Ko‘chirish kodi xato yoki ishlatilgan.")
-                    account_id = connection.execute("""
-                        INSERT INTO accounts(name, email, password_hash) VALUES(?, ?, ?)
-                    """, (name, email, password_hash)).lastrowid
-                    if supplied:
-                        connection.execute("UPDATE groups SET owner_id = ? WHERE owner_id = 0", (account_id,))
-                        connection.execute("DELETE FROM app_settings WHERE key = 'legacy_import'")
-                sign_in(lookup(email))
-                return redirect(destination(), 303)
-            except ValueError as error:
-                flash(str(error), "error")
-            except sqlite3.IntegrityError:
-                flash("Bu email orqali hisob ochilgan. Kirish sahifasidan foydalaning.", "error")
-        return render_template("register.html", can_import=import_code is not None, next_page=destination())
+        if request.method == "GET":
+            flash("Kirish uchun hisobni superadmin ochadi.", "info")
+        return redirect(url_for("dashboard" if g.account is not None else "login"), 303)
 
     @app.route("/parolni-tiklash", methods=["GET", "POST"])
     def recover():
         if request.method == "POST" and mailer:
             email = request.form.get("email", "").strip().casefold()[:254]
             if allow_attempt(f"reset:{email}"):
-                account = lookup(email)
+                account = lookup(email) if email else None
                 if account:
                     token = token_urlsafe(32)
                     digest = sha256(token.encode()).hexdigest()
@@ -196,8 +193,6 @@ def install_accounts(app, db, legacy_password):
     @app.route("/sozlamalar", methods=["GET", "POST"])
     def profile():
         account = g.account
-        if not account["id"]:
-            return render_template("profile.html", account=account)
         if request.method == "POST":
             try:
                 name = checked_title(request.form.get("name", account["name"]), "Ism")

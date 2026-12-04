@@ -1,16 +1,17 @@
 {% extends 'base.html' %}
 {% block title %}Natija | OMRChecker{% endblock %}
 {% block content %}
+{% if private %}<a class="back" href="{{ url_for('exam_detail', exam_id=exam.id, _anchor='natijalar') }}">Natijalarga qaytish</a>{% endif %}
 <section class="panel standalone-card public-result">
-  <span class="brand-icon">{{ icon('scan', 25) }}</span>
-  <p class="result-label">{{ exam.title }} · Variant {{ paper.variant }}</p>
+  <p class="result-label">{{ exam.title }} · {{ paper.variant }} varianti</p>
   <h1>{{ paper.student_name }}</h1>
-  <div class="score-card"><span>Test natijasi</span><strong>{{ points(paper.score) }}<small> / {{ points(max_score) }} ball</small></strong></div>
+  <div class="score-card"><span>Test natijasi</span><strong>{{ points(paper.score) }}<small> / {{ points(max_score) }} ball</small></strong><progress max="{{ max_score }}" value="{{ paper.score }}" aria-label="To‘plangan ball"></progress></div>
   <dl class="result-counts"><div><dt>To‘g‘ri</dt><dd>{{ correct }}</dd></div><div><dt>Xato</dt><dd>{{ wrong|length - blank }}</dd></div><div><dt>Bo‘sh</dt><dd>{{ blank }}</dd></div></dl>
   {% if wrong %}
   <details class="result-detail" open><summary>Xatolar va bo‘sh javoblar · {{ wrong|length }}</summary>
-    <ul>{% for number, given, correct_answer in wrong %}<li><strong>{{ number }}-savol</strong><span>Sizniki {{ given or '—' }}</span><span>To‘g‘risi {{ correct_answer }}</span></li>{% endfor %}</ul>
+    <ul>{% for number, given, correct_answer in wrong %}<li><strong>{{ number }}-savol</strong><span class="{{ 'wrong-answer' if given else 'hint' }}">{{ given or 'Bo‘sh' }}</span><span class="correct-answer">To‘g‘risi {{ correct_answer }}</span></li>{% endfor %}</ul>
   </details>
   {% endif %}
+  {% if private and exam.published %}<div><a class="button small" data-copy href="{{ url_for('student_result', token=paper.result_token) }}">{{ icon('link', 16) }} <span>Shaxsiy havola</span></a></div>{% endif %}
 </section>
 {% endblock %}

@@ -3,12 +3,11 @@
 {% block title %}Hisob sozlamalari · OMRChecker{% endblock %}
 {% block content %}
 <header class="page-header"><div><h1>Hisob sozlamalari</h1><p>Profil va panelga kirish ma’lumotlari.</p></div><a class="button primary" href="{{ url_for('dashboard') }}">Panelga o‘tish</a></header>
-{% if account.id %}
 <div class="dashboard-grid profile-grid">
   <form class="panel form-panel fields" method="post"><h2>Profil</h2>
     <input type="hidden" name="csrf" value="{{ csrf() }}">
     <label>Ism<input name="name" value="{{ account.name }}" maxlength="80" required></label>
-    <label>Email<input type="email" value="{{ account.email }}" readonly></label>
+    {% if account.email %}<label>Email<input type="email" value="{{ account.email }}" readonly></label>{% endif %}
     <div><button class="button primary" name="action" value="name">Saqlash</button></div>
   </form>
   <form class="panel form-panel fields" method="post"><h2>Parolni yangilash</h2>
@@ -18,5 +17,4 @@
     <div><button class="button" name="action" value="password">Yangilash</button></div>
   </form>
 </div>
-{% else %}<section class="panel form-panel"><h2>Avvalgi markaz hisobi</h2><p>Shaxsiy hisobga o‘tish uchun chiqib, ro‘yxatdan o‘tish sahifasida terminaldagi ko‘chirish kodini kiriting.</p></section>{% endif %}
 {% endblock %}

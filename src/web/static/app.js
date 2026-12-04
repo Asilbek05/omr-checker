@@ -278,23 +278,52 @@ function enableFilters(results) {
   }
   search.addEventListener('input', apply);
   select.addEventListener('change', apply);
+  apply();
 }
 
 function enableUpload(form) {
   const inputs = [...form.querySelectorAll('input[type=file]')];
-  const notes = form.querySelector('.upload-status');
+  const notes = form.querySelector('[data-scan-selection]');
+  const alert = form.querySelector('[data-scan-error]');
+  const submit = form.querySelector('button[type=submit]');
   const zone = form.closest('.scan-panel');
-  form.classList.add('auto-upload');
+  const retry = Boolean(form.elements.retry_code);
+  const instructions = notes.textContent;
+  let files = [];
+  let busy = false;
+  submit.disabled = true;
 
-  async function upload(files) {
-    if (form.getAttribute('aria-busy') === 'true' || !files.length) return;
+  function showError(message) {
+    alert.hidden = false;
+    alert.querySelector('p').textContent = message;
+  }
+
+  function updateSelection(selection) {
+    if (busy) return;
+    alert.hidden = true;
+    files = selection;
+    if (selection.length > (retry ? 1 : 60)) {
+      showError(retry ? 'Qayta skanerlash uchun bitta fayl tanlang.' : '60 tagacha fayl tanlang.');
+      files = [];
+    } else if (selection.reduce((size, file) => size + file.size, 0) >= 32 * 1024 * 1024) {
+      showError('Yuklama 32 MB dan kichik bo‘lsin.');
+      files = [];
+    }
+    notes.textContent = files.length === 1 ? files[0].name : files.length ? `${files.length} ta fayl tanlandi` : instructions;
+    submit.disabled = !files.length;
+  }
+
+  async function upload() {
+    if (busy || !files.length) return;
     const data = new FormData(form);
     data.delete('photo');
     data.delete('scan');
     for (const file of files) data.append('scan', file);
-    notes.hidden = false;
+    alert.hidden = true;
     notes.textContent = `${files.length} ta fayl tekshirilmoqda…`;
+    busy = true;
     form.setAttribute('aria-busy', 'true');
+    for (const control of form.querySelectorAll('button, input[type=file]')) control.disabled = true;
     try {
       const response = await fetch(form.action, {method: 'POST', body: data});
       if (response.redirected) {
@@ -302,23 +331,40 @@ function enableUpload(form) {
         return;
       }
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-      const incoming = page.querySelector('main.content');
-      const content = form.closest('main');
-      if (!response.ok || !incoming) throw new Error(page.querySelector('.standalone-card p')?.textContent || 'Yuklashda xato yuz berdi.');
-      content.replaceChildren(...incoming.childNodes);
-      init(content);
+      const receipt = page.querySelector('[data-scan-receipt]');
+      if (!response.ok || !receipt) throw new Error(page.querySelector('.standalone-card p')?.textContent || 'Yuklashda xato yuz berdi.');
+      for (const selector of ['#exam-header', '#exam-workflow', '#exam-metrics', '[data-scan-area]', '[data-scan-receipt]', '#natijalar']) {
+        document.querySelector(selector).replaceWith(page.querySelector(selector));
+      }
+      const newForm = document.querySelector('[data-scan-form]');
+      if (retry && !newForm?.elements.retry_code) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('qayta');
+        window.history.replaceState(null, '', url);
+      }
+      if (newForm) enableUpload(newForm);
+      const results = document.querySelector('[data-results]');
+      enableFilters(results);
+      enableCopy(results);
+      openScheduledDialogs(receipt);
     } catch (error) {
-      notes.textContent = error instanceof TypeError ? 'Ulanish uzildi. Shu fayllarni qayta yuklab ko‘ring.' : error.message;
+      showError(error instanceof TypeError ? 'Ulanish uzildi. Tekshirish tugmasini qayta bosing.' : error.message);
+      notes.textContent = files.length === 1 ? files[0].name : `${files.length} ta fayl tanlandi`;
     } finally {
+      busy = false;
       form.removeAttribute('aria-busy');
-      for (const input of inputs) input.value = '';
+      for (const control of form.querySelectorAll('button, input[type=file]')) control.disabled = false;
     }
   }
 
-  for (const input of inputs) input.addEventListener('change', () => upload([...input.files]));
+  for (const input of inputs) input.addEventListener('change', () => {
+    if (!input.files.length) return;
+    for (const other of inputs) if (other !== input) other.value = '';
+    updateSelection([...input.files]);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
-    upload(inputs.flatMap(input => [...input.files]));
+    upload();
   });
   zone.addEventListener('dragover', event => {
     if (!event.dataTransfer.types.includes('Files')) return;
@@ -332,29 +378,41 @@ function enableUpload(form) {
     if (!event.dataTransfer.files.length) return;
     event.preventDefault();
     zone.classList.remove('dragging');
-    upload([...event.dataTransfer.files]);
+    if (busy) return;
+    for (const input of inputs) input.value = '';
+    updateSelection([...event.dataTransfer.files]);
   });
-  if (window.isSecureContext && navigator.mediaDevices?.getUserMedia) enableCamera(zone, notes, upload);
+  if (window.isSecureContext && navigator.mediaDevices?.getUserMedia) {
+    enableCamera(zone, showError, files => {
+      for (const input of inputs) input.value = '';
+      updateSelection(files);
+    });
+  }
 }
 
-function enableCamera(zone, notes, upload) {
+function enableCamera(zone, showError, selectPhoto) {
   const dialog = zone.querySelector('[data-camera-dialog]');
   const launch = zone.querySelector('[data-live-camera]');
   const camera = dialog.querySelector('video');
   const capture = dialog.querySelector('[data-camera-capture]');
   let stream;
   launch.hidden = false;
+  const nativeCamera = zone.querySelector('[data-device-photo]');
+  nativeCamera.hidden = true;
   launch.addEventListener('click', async () => {
     launch.disabled = true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}}, audio: false});
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: {facingMode: {ideal: 'environment'}, width: {ideal: 1920}, height: {ideal: 1440}}, audio: false
+      });
       camera.srcObject = stream;
       dialog.showModal();
       capture.disabled = !camera.videoWidth;
     } catch {
       stream?.getTracks().forEach(track => track.stop());
-      notes.hidden = false;
-      notes.textContent = 'Jonli kamera ochilmadi. Suratga olish yoki fayl tanlashdan foydalaning.';
+      launch.hidden = true;
+      nativeCamera.hidden = false;
+      showError('Jonli kamera ochilmadi. Telefon kamerasi yoki fayl tanlashdan foydalaning.');
     } finally {
       launch.disabled = false;
     }
@@ -375,12 +433,82 @@ function enableCamera(zone, notes, upload) {
     canvas.getContext('2d').drawImage(camera, 0, 0, canvas.width, canvas.height);
     dialog.close();
     canvas.toBlob(blob => {
-      if (blob) upload([new File([blob], 'kamera.jpg', {type: 'image/jpeg'})]);
+      if (blob) selectPhoto([new File([blob], 'kamera.jpg', {type: 'image/jpeg'})]);
+      else showError('Surat olinmadi. Qayta urinib ko‘ring.');
     }, 'image/jpeg', .92);
   });
 }
 
+function openScheduledDialogs(root) {
+  for (const dialog of root.querySelectorAll('[data-auto-dialog]')) {
+    if (typeof dialog.showModal !== 'function') continue;
+    dialog.removeAttribute('open');
+    dialog.showModal();
+  }
+}
+
+function enableDialogs() {
+  document.addEventListener('click', event => {
+    const launch = event.target.closest('[data-dialog-open]');
+    if (launch && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+      const dialog = document.getElementById(launch.dataset.dialogOpen);
+      if (typeof dialog?.showModal !== 'function') return;
+      event.preventDefault();
+      if (!dialog.open) dialog.showModal();
+    }
+    const close = event.target.closest('[data-dialog-close]');
+    const dialog = close?.closest('dialog');
+    if (typeof dialog?.close === 'function') {
+      if (close.getAttribute('href')?.startsWith('/') && dialog.matches(':modal')) event.preventDefault();
+      dialog.close();
+    }
+    event.target.closest('[data-alert-close]')?.closest('[data-alert]').remove();
+  });
+
+  const dialog = document.querySelector('[data-confirm-dialog]');
+  if (typeof dialog?.showModal !== 'function') return;
+  let pendingForm;
+  let confirmedForm;
+  document.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.matches('[data-confirm]') || form === confirmedForm) return;
+    event.preventDefault();
+    pendingForm = form;
+    const label = (event.submitter || form.querySelector('[type=submit]')).textContent.trim();
+    dialog.querySelector('[data-confirm-title]').textContent = label;
+    dialog.querySelector('[data-confirm-message]').textContent = form.dataset.confirm;
+    dialog.querySelector('[data-confirm-submit]').textContent = label;
+    dialog.returnValue = '';
+    dialog.showModal();
+  });
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'confirm' && pendingForm?.isConnected) {
+      confirmedForm = pendingForm;
+      confirmedForm.requestSubmit();
+      confirmedForm = null;
+    }
+    pendingForm = null;
+  });
+}
+
+function enableCopy(root) {
+  if (!navigator.clipboard) return;
+  for (const link of root.querySelectorAll('[data-copy]')) {
+    link.addEventListener('click', async event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      try {
+        await navigator.clipboard.writeText(link.href);
+        link.querySelector('span').textContent = 'Nusxalandi';
+      } catch {
+        window.location.assign(link.href);
+      }
+    });
+  }
+}
+
 function init(root) {
+  for (const close of root.querySelectorAll('[data-alert-close]')) close.hidden = false;
   for (const form of root.querySelectorAll('[data-key-form]')) enableEditor(form);
   for (const form of root.querySelectorAll('[data-wizard]')) enableWizard(form);
   for (const review of root.querySelectorAll('[data-review]')) enableReview(review);
@@ -413,20 +541,8 @@ function init(root) {
       button.setAttribute('aria-pressed', String(visible));
     });
   }
-  for (const link of root.querySelectorAll('[data-copy]')) {
-    if (!navigator.clipboard) continue;
-    link.addEventListener('click', async event => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      try {
-        await navigator.clipboard.writeText(link.href);
-        link.querySelector('span').textContent = 'Nusxalandi';
-      } catch {
-        window.location.assign(link.href);
-      }
-    });
-  }
-  root.querySelector('.outcomes')?.focus();
+  enableCopy(root);
+  openScheduledDialogs(root);
   const anchor = window.location.hash;
   if (anchor === '#savollar' || anchor === '#taqsimot') {
     const details = root.querySelector(anchor);
@@ -434,4 +550,5 @@ function init(root) {
   }
 }
 
+enableDialogs();
 init(document);

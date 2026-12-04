@@ -5,7 +5,7 @@
   <div class="site-hero-copy"><span class="site-pill">{{ icon('shield', 17) }} O‘quv markazlari va o‘qituvchilar uchun</span>
     <h1 id="hero-title">Qog‘oz test. <em>Tayyor natija.</em></h1>
     <p>QR-blankalarni chop eting, telefonda tekshiring va natijalarni ulashing.</p>
-    <div class="actions"><a class="button primary" href="{{ url_for('dashboard') if g.account else url_for('register') }}">{{ 'Panelni ochish' if g.account else 'Boshlash' }}</a><a class="button" href="#jarayon">Jarayonni ko‘rish</a></div>
+    <div class="actions"><a class="button primary" href="{{ url_for('dashboard') if g.account else url_for('login') }}">{{ 'Panelni ochish' if g.account else 'Hisobga kirish' }}</a><a class="button" href="#jarayon">Jarayonni ko‘rish</a></div>
   </div>
   <figure class="site-demo" aria-label="Varaq tekshiruvi namunasi">
     <div class="sample-heading"><span>{{ icon('scan', 22) }}</span><div><b>Varaq tekshiruvi</b><small>Matematika · A varianti</small></div><span class="tag good">O‘qildi</span></div>

@@ -9,7 +9,7 @@
   <form method="post" class="panel form-panel review-form">
     <input type="hidden" name="csrf" value="{{ csrf() }}">
     <input type="hidden" name="version" value="{{ version }}">
-    {% if uncertain %}<p class="review-alert">{{ uncertain|length }} ta shubhali javob bor. Varaqni ko‘rib aniqlashtiring.</p>
+    {% if uncertain %}<p class="review-alert">{{ uncertain|length }} ta shubhali javob bor.</p>
     {% else %}<p class="review-alert">Qog‘ozdagi javoblarni kiriting. Belgilanmagan javoblar bo‘sh hisoblanadi.</p>{% endif %}
     <div class="frequency" data-review-nav hidden><button type="button" data-review-prev class="button small">Oldingi</button><b data-review-status></b><button type="button" data-review-next class="button small">Keyingi</button></div>
     {% for answer in answers %}
@@ -17,12 +17,12 @@
     <fieldset class="review-question" data-question>
       <legend>{{ number }}-savol {% if answer == '?' %}<span class="tag warn">Aniqlashtiring</span>{% endif %}</legend>
       <div class="choice-grid review-choices">
-        {% for option in options %}<label class="choice"><input type="radio" name="q{{ number }}" value="{{ option }}" {{ 'checked' if answer == option }}><span>{{ option }}</span></label>{% endfor %}
-        <label class="choice blank-choice"><input type="radio" name="q{{ number }}" value="blank" {{ 'checked' if answer == '' }}><span>Bo‘sh</span></label>
+        {% for option in options %}<label class="choice"><input type="radio" name="q{{ number }}" value="{{ option }}" {{ 'checked' if answer == option }} {{ 'disabled' if not can_manage }}><span>{{ option }}</span></label>{% endfor %}
+        <label class="choice blank-choice"><input type="radio" name="q{{ number }}" value="blank" {{ 'checked' if answer == '' }} {{ 'disabled' if not can_manage }}><span>Bo‘sh</span></label>
       </div>
     </fieldset>
     {% endfor %}
-    <button class="button primary" type="submit">{{ icon('check', 18) }} Javoblarni saqlash</button>
+    {% if can_manage %}<button class="button primary" type="submit">{{ icon('check', 18) }} Javoblarni saqlash</button>{% endif %}
   </form>
   <aside class="editor-aside review-aside">
     <details class="panel form-panel" data-review-map-panel hidden>
@@ -33,7 +33,7 @@
       <summary>Blanka surati</summary>
       <a class="sheet-image" href="{{ url_for('review_image', exam_id=exam.id, code=paper.code) }}" target="_blank" rel="noopener"><img alt="{{ paper.student_name }} to‘ldirgan blanka" src="{{ url_for('review_image', exam_id=exam.id, code=paper.code) }}"><span>Blankani kattalashtirish</span></a>
     </details>{% endif %}
-    {% if uncertain %}<form class="panel form-panel" method="post" action="{{ url_for('retry_paper', exam_id=exam.id, code=paper.code) }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button small" type="submit">Yangi surat bilan qayta skanerlash</button></form>{% endif %}
+    {% if uncertain and can_manage %}<form class="panel form-panel" method="post" action="{{ url_for('retry_paper', exam_id=exam.id, code=paper.code) }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button small" type="submit">Qayta skanerlash</button></form>{% endif %}
   </aside>
 </div>
 {% endblock %}

@@ -1,0 +1,68 @@
+<div data-scan-area>
+{% if can_manage and not exam.published %}
+{% if is_demo and not retry %}<section class="demo-callout"><span class="list-icon">{{ icon('spark', 22) }}</span><div><h2>Namuna sinovi</h2><p>Kutiladigan natija 8 / 10 ball.</p></div><div class="actions"><a class="button small" href="{{ url_for('download_sample', exam_id=exam.id) }}">{{ icon('download', 16) }} Namuna PNG</a><form method="post" action="{{ url_for('grade_sample', exam_id=exam.id) }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button primary" type="submit">Namunani tekshirish</button></form></div></section>{% endif %}
+<section class="scan-panel" id="skanerlash" aria-labelledby="scan-title">
+  <div class="scan-copy">
+    <span class="scan-symbol">{{ icon('scan', 27) }}</span>
+    <div><h2 id="scan-title">{{ 'Qayta skanerlash' if retry else 'Blankalarni skanerlash' }}</h2>
+      <p>{{ retry.student_name if retry else 'JPG, PNG yoki PDF · 32 MB gacha' }}</p>
+    </div>
+    {% if retry %}<a class="icon-button" href="{{ url_for('exam_detail', exam_id=exam.id, _anchor='skanerlash') }}" aria-label="Qayta skanerlashni bekor qilish">{{ icon('close', 18) }}</a>{% endif %}
+  </div>
+  <form class="upload" method="post" enctype="multipart/form-data" action="{{ url_for('scan', exam_id=exam.id) }}" data-scan-form>
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    {% if retry %}<input type="hidden" name="retry_code" value="{{ retry.code }}">{% endif %}
+    <div class="upload-drop">
+      {{ icon('upload', 24) }}
+      <div class="actions">
+        <label class="button file-button">{{ icon('paper', 17) }} Fayl tanlash<input type="file" name="scan" accept="image/jpeg,image/png,application/pdf" {{ 'multiple' if not retry }}></label>
+        <button class="button" type="button" data-live-camera hidden>{{ icon('camera', 17) }} Kamera</button>
+        <label class="button file-button" data-device-photo>{{ icon('camera', 17) }} Kamera<input type="file" name="photo" accept="image/jpeg,image/png" capture="environment"></label>
+      </div>
+    </div>
+    <div class="upload-footer">
+      <p data-scan-selection aria-live="polite">To‘rtta burchak to‘liq ko‘rinsin.</p>
+      <button class="button primary" type="submit">Tekshirish</button>
+    </div>
+    <div class="alert error" data-scan-error hidden>{{ icon('warning', 20) }}<p role="alert"></p></div>
+  </form>
+  <dialog class="app-dialog camera-dialog" aria-labelledby="camera-title" data-camera-dialog>
+    <header class="dialog-head"><h2 id="camera-title">Blankani kadrlang</h2><button type="button" class="icon-button" data-camera-close aria-label="Yopish">{{ icon('close', 20) }}</button></header>
+    <div class="camera-view"><video playsinline autoplay muted></video></div>
+    <div class="dialog-actions"><button class="button primary" type="button" data-camera-capture disabled>{{ icon('camera', 18) }} Suratga olish</button></div>
+  </dialog>
+</section>
+{% endif %}
+</div>
+<div data-scan-receipt>
+{% if outcomes %}
+<dialog class="app-dialog scan-receipt" open data-auto-dialog aria-labelledby="receipt-title">
+  <header class="dialog-head">
+    <h2 id="receipt-title">Skan natijalari</h2>
+    <a href="#natijalar" class="icon-button" data-dialog-close aria-label="Yopish">{{ icon('close', 20) }}</a>
+  </header>
+  <div class="receipt-summary">
+    {% if scan_counts.graded %}<span class="tag good">{{ scan_counts.graded }} baholandi</span>{% endif %}
+    {% if scan_counts.review %}<span class="tag warn">{{ scan_counts.review }} shubhali</span>{% endif %}
+    {% if scan_counts.duplicate %}<span class="tag">{{ scan_counts.duplicate }} takroriy</span>{% endif %}
+    {% set failed = outcomes|length - scan_counts.graded - scan_counts.review - scan_counts.duplicate %}
+    {% if failed %}<span class="tag error">{{ failed }} ta xato</span>{% endif %}
+  </div>
+  <ul class="receipt-list">
+    {% for result in outcomes %}
+    <li class="list-row">
+      <span class="row-copy"><strong>{{ result.student or result.filename or 'Yuklama' }}</strong>
+        <span>{% if result.page and not result.student %}{{ result.page }}-sahifa · {% endif %}{% if result.status == 'error' %}{{ result.message }}{% elif result.status == 'wrong_exam' %}Blanka boshqa testga tegishli yoki topilmadi.{% elif result.status == 'duplicate' %}Bu blanka avval skanerlangan.{% elif result.status == 'changed' %}Varaq natijasi boshqa oynada yangilangan.{% elif result.status == 'closed' %}Test yopilgan.{% endif %}</span>
+      </span>
+      {% if result.score is not none and result.status in ('graded', 'duplicate') %}
+      <a class="tag good score-link" href="{{ url_for('paper_result', exam_id=exam.id, code=result.code) }}" aria-label="{{ result.student }} natijasi">{{ points(result.score) }} / {{ points(max_score) }}</a>
+      {% elif result.status == 'review' %}
+      <a class="button small primary" href="{{ url_for('review', exam_id=exam.id, code=result.code) }}">Tekshirish kerak</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <div class="dialog-actions"><a class="button primary" href="#natijalar" data-dialog-close>Natijalar jadvali</a></div>
+</dialog>
+{% endif %}
+</div>

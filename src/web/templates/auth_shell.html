@@ -8,9 +8,7 @@
       <h1 id="auth-title">{% block heading %}{% endblock %}</h1>
       <p>{% block intro %}{% endblock %}</p>
     </header>
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-    <p class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
-    {% endfor %}
+    {{ alerts() }}
     {% block auth %}{% endblock %}
   </section>
 </div>
