@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% set is_group = groups is defined %}
+{% set heading = 'Guruhlar' if is_group else 'Skanerlash' if scan_mode else 'Testlar' %}
+{% block title %}{{ heading }} · OMRChecker{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>{{ heading }}</h1><p>{{ 'Sinf ro‘yxati va testlar tarixi.' if is_group else 'Skanerlash uchun faol testni tanlang.' if scan_mode else 'Testni davom ettiring yoki oldingisidan nusxa oling.' }}</p></div><a class="button primary" href="{{ url_for('new_group') if is_group else url_for('new_exam') }}">{{ icon('plus', 18) }} {{ 'Yangi guruh' if is_group else 'Yangi test' }}</a></header>
+<section class="panel" data-catalog>
+  <header class="panel-head catalog-search"><h2>{{ 'Barcha guruhlar' if is_group else 'Faol testlar' if scan_mode else 'Barcha testlar' }}</h2><label><span class="sr-only">Qidirish</span><input data-catalog-search type="search" placeholder="Nom bo‘yicha qidirish"></label></header>
+  {% if is_group %}
+    {% for group in groups %}<a class="list-row" data-catalog-row href="{{ url_for('group_detail', group_id=group.id) }}"><span class="list-icon blue">{{ icon('users') }}</span><span class="row-copy"><strong>{{ group.name }}</strong><span>{{ group.students_count }} o‘quvchi</span></span>{% if group.archived %}<span class="tag">Arxiv</span>{% endif %}</a>{% else %}<div class="empty"><h3>Hali guruh yo‘q</h3><p>Guruh yaratib, o‘quvchilar ro‘yxatini kiriting.</p></div>{% endfor %}
+  {% else %}
+    {% for exam in exams %}<div class="list-row" data-catalog-row><span class="list-icon">{{ icon('paper') }}</span><a class="row-copy row-link" href="{{ url_for('exam_detail', exam_id=exam.id, _anchor='skanerlash' if scan_mode else none) }}"><strong>{{ exam.title }}</strong><span>{{ exam.group_name }} · {{ exam.graded }}/{{ exam.total }} baholandi</span></a>{% if scan_mode %}<a class="button small primary" href="{{ url_for('exam_detail', exam_id=exam.id, _anchor='skanerlash') }}">Skanerlash</a>{% else %}<a class="button small" href="{{ url_for('new_exam', copy=exam.id) }}">Nusxa olish</a>{% endif %}</div>{% else %}<div class="empty"><h3>{{ 'Faol test yo‘q' if scan_mode else 'Hali test yo‘q' }}</h3><p>Yangi test yaratish tugmasidan boshlang.</p></div>{% endfor %}
+  {% endif %}
+  <p class="empty" data-catalog-empty hidden>Qidiruv bo‘yicha natija topilmadi.</p>
+</section>
+{% endblock %}

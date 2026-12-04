@@ -1,0 +1,64 @@
+{% macro icon(name, size=20) -%}
+<svg width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{% if name == 'scan' %}<path d="M8 4H5a1 1 0 0 0-1 1v3m12-4h3a1 1 0 0 1 1 1v3M4 16v3a1 1 0 0 0 1 1h3m8 0h3a1 1 0 0 0 1-1v-3M7 12h10"/>
+{% elif name == 'layout' %}<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16m-10 0v10"/>
+{% elif name == 'users' %}<path d="M16 21v-2a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v2m18 0v-2a4 4 0 0 0-3-4m-2-12a4 4 0 0 1 0 8"/><circle cx="9.5" cy="7" r="4"/>
+{% elif name == 'paper' %}<path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10zm0 0v7h7M8 14h8m-8 3h5"/>
+{% elif name == 'check' %}<path d="M5 12l4 4L19 6"/>
+{% elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+{% elif name == 'download' %}<path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>
+{% elif name == 'camera' %}<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3"/>
+{% elif name == 'link' %}<path d="M10 13a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-2 2m2.7 5a4 4 0 0 0-5.7 0L5 14.3a4 4 0 0 0 5.7 5.7l2-2"/>
+{% elif name == 'chart' %}<path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/>
+{% elif name == 'upload' %}<path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/>
+{% elif name == 'settings' %}<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/>
+{% elif name == 'shield' %}<path d="M12 22s7-3 7-9V5l-7-3-7 3v8c0 6 7 9 7 9Z"/><path d="m9 12 2 2 4-4"/>
+{% elif name == 'spark' %}<path d="M12 3 9.4 9.4 3 12l6.4 2.6L12 21l2.6-6.4L21 12l-6.4-2.6L12 3Z"/>
+{% elif name == 'exit' %}<path d="M10 17l5-5-5-5m5 5H3m10-8h6a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-6"/>{% endif %}
+</svg>
+{%- endmacro %}
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f6fb">
+  <meta name="robots" content="noindex">
+  <title>{% block title %}OMRChecker{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+{% set landing = request.endpoint == 'home' %}
+{% set auth_page = request.endpoint in ('login', 'register', 'recover') %}
+{% set workspace = g.account and not landing and request.endpoint not in ('student_result', 'recover') %}
+<body class="{{ 'workspace' if workspace else 'site' if landing else 'standalone' }}">
+  {% if workspace %}
+  <aside class="sidebar">
+    <a class="brand" href="{{ url_for('dashboard') }}"><span class="brand-icon">{{ icon('scan', 23) }}</span><span>OMRChecker<small>O‘qituvchi paneli</small></span></a>
+    <nav aria-label="Bosh menyu">
+      <a class="nav-link {{ 'active' if request.endpoint == 'dashboard' }}" href="{{ url_for('dashboard') }}">{{ icon('layout') }} <span>Panel</span></a>
+      <a class="nav-link {{ 'active' if request.endpoint in ('exam_catalog', 'new_exam', 'exam_detail', 'review', 'edit_key', 'exam_report') }}" href="{{ url_for('exam_catalog') }}">{{ icon('paper') }} <span>Testlar</span></a>
+      <a class="nav-link {{ 'active' if request.endpoint in ('group_catalog', 'new_group', 'group_detail') }}" href="{{ url_for('group_catalog') }}">{{ icon('users') }} <span>Guruhlar</span></a>
+      <a class="nav-link {{ 'active' if request.endpoint in ('scan_catalog', 'scan') }}" href="{{ url_for('scan_catalog') }}">{{ icon('scan') }} <span>Skanerlash</span></a>
+    </nav>
+    <div class="account-nav"><a class="nav-link {{ 'active' if request.endpoint == 'profile' }}" href="{{ url_for('profile') }}" aria-label="Sozlamalar">{{ icon('settings') }} <span>Sozlamalar</span></a><div class="account-name"><span class="avatar">{{ g.account.name[0]|upper }}</span><span><b>{{ g.account.name }}</b><small>O‘qituvchi</small></span></div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf" value="{{ csrf() }}">
+      <button class="nav-link" type="submit" aria-label="Chiqish">{{ icon('exit') }} <span>Chiqish</span></button>
+    </form></div>
+  </aside>
+  {% elif landing %}
+  <header class="site-header">
+    <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">{{ icon('scan', 23) }}</span><span>OMRChecker</span></a>
+    <nav aria-label="Sayt bo‘limlari"><a href="#jarayon">Qanday ishlaydi</a><a href="#formatlar">Formatlar</a></nav>
+    <a class="button ink" href="{{ url_for('dashboard') if g.account else url_for('login') }}">{{ 'Panelni ochish' if g.account else 'Panelga kirish' }}</a>
+  </header>
+  {% endif %}
+  <main class="{{ 'content' if workspace else 'site-content' if landing else 'centered auth-center' if auth_page else 'centered' }}">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

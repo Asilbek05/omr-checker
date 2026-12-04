@@ -1,0 +1,5 @@
+{% extends 'base.html' %}
+{% block title %}Xabar | OMRChecker{% endblock %}
+{% block content %}
+<section class="panel standalone-card"><span class="brand-icon">{{ icon('scan') }}</span><h1>OMRChecker</h1><p>{{ message }}</p>{% if session.get('teacher') %}<a class="button" href="{{ url_for('dashboard') }}">Bosh sahifa</a>{% endif %}</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends 'auth_shell.html' %}
+{% block title %}Hisob ochish · OMRChecker{% endblock %}
+{% block auth %}
+<h1>Hisob ochish</h1><p>Guruhlaringiz va natijalaringiz shaxsiy panelingizda saqlanadi.</p>
+<form class="fields" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <label>Ismingiz<input name="name" autocomplete="name" maxlength="80" required value="{{ request.form.get('name', '') }}"></label>
+  <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" required value="{{ request.form.get('email', '') }}"></label>
+  <label>Parol<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required placeholder="Kamida 8 belgi"></label>
+  {% if can_import %}<details><summary>Avvalgi guruhlarni olib o‘tish</summary><label>Ko‘chirish kodi<input name="import_code" autocomplete="off" maxlength="80"><span class="hint">Server ishga tushganda terminalda berilgan kod.</span></label></details>{% endif %}
+  <button class="button primary" type="submit">Hisob yaratish</button>
+</form>
+<p>Hisobingiz bormi? <a href="{{ url_for('login') }}">Kirish</a></p>
+{% endblock %}

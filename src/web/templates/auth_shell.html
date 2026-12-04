@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="auth-layout">
+  <section class="auth-visual">
+    <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">{{ icon('scan', 23) }}</span><span>OMRChecker</span></a>
+    <div><h2>Qog‘ozdagi testdan tayyor natijagacha.</h2><p>Blankalarni tekshirishga ketgan vaqtni darsga qaytaring.</p></div>
+    <div class="auth-flow"><span>{{ icon('users') }} Guruh</span><span>{{ icon('paper') }} Test</span><span>{{ icon('scan') }} Skan</span><span>{{ icon('chart') }} Natija</span></div>
+  </section>
+  <section class="auth-form">{% block auth %}{% endblock %}</section>
+</div>
+{% endblock %}

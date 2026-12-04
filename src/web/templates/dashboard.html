@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% block title %}Umumiy ko‘rinish · OMRChecker{% endblock %}
+{% block content %}
+<header class="page-header"><div><h1>Baholash markazi</h1><p>{{ g.account.name }}, guruhlaringiz va sinovlaringiz shu yerda.</p></div><a class="button primary" href="{{ url_for('new_exam') }}">{{ icon('plus', 18) }} Yangi test</a></header>
+<section class="dashboard-hero" aria-labelledby="next-title">
+  <div><span class="hero-kicker">{{ icon('spark', 15) }} {{ 'Navbatdagi ish' if active else 'Ishni boshlash' }}</span>
+    <h2 id="next-title">{{ active.title if active else 'Birinchi sinovni tayyorlang' }}</h2>
+    <p>{% if active %}{{ active.group_name }} · {{ active.graded }} / {{ active.total }} ta varaq baholangan{% else %}Guruh yarating yoki tayyor namunani sinang.{% endif %}</p>
+    <div class="actions">
+      {% if active %}
+      {% if active.reviews %}{% set target, action, symbol = 'natijalar', 'Shubhali javoblarni ko‘rish', 'scan' %}
+      {% elif active.graded == active.total and active.total %}{% set target, action, symbol = 'natijalar', 'Natijalarni e’lon qilish', 'check' %}
+      {% elif active.graded %}{% set target, action, symbol = 'skanerlash', 'Skanerlashni davom ettirish', 'scan' %}
+      {% else %}{% set target, action, symbol = 'materiallar', 'Blankalarni tayyorlash', 'paper' %}{% endif %}
+      <a class="button hero-action" href="{{ url_for('exam_detail', exam_id=active.id, _anchor=target) }}">{{ icon(symbol, 18) }} {{ action }}</a>
+      {% else %}<a class="button hero-action" href="{{ url_for('new_exam') if groups else url_for('new_group') }}">{{ icon('plus', 18) }} {{ 'Test tayyorlash' if groups else 'Guruh yaratish' }}</a>{% endif %}
+      <form method="post" action="{{ url_for('start_demo') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button hero-outline" type="submit">{{ 'Namunani ochish' if g.account.demo_exam_id else 'Tayyor namunani sinash' }}</button></form>
+    </div>
+  </div>
+  <div class="hero-workflow" aria-label="Baholash bosqichlari">
+    <div><span>{{ icon('users', 20) }}</span><b>Guruh</b><small>{{ groups|length }} ta faol</small></div><div><span>{{ icon('paper', 20) }}</span><b>Test</b><small>{{ exams|length }} ta</small></div><div><span>{{ icon('check', 20) }}</span><b>Baholash</b><small>{{ exams|sum(attribute='graded') }} ta varaq</small></div>
+  </div>
+</section>
+<section class="metrics" aria-label="Umumiy ko‘rsatkichlar">
+  <div class="metric"><span class="metric-icon">{{ icon('users') }}</span><span>Faol o‘quvchilar</span><strong>{{ groups|sum(attribute='students_count') }}</strong></div>
+  <div class="metric"><span class="metric-icon blue">{{ icon('check') }}</span><span>Baholangan varaqlar</span><strong>{{ exams|sum(attribute='graded') }}</strong></div>
+  <div class="metric"><span class="metric-icon amber">{{ icon('scan') }}</span><span>Qo‘lda tekshirish</span><strong>{{ exams|sum(attribute='reviews') }}</strong></div>
+</section>
+<div class="dashboard-grid">
+  <section class="panel" id="testlar">
+    <header class="panel-head"><div><h2>Oxirgi testlar</h2></div><a class="button small" href="{{ url_for('exam_catalog') }}">Barchasi</a></header>
+    {% for exam in exams[:6] %}
+      <a class="list-row" href="{{ url_for('exam_detail', exam_id=exam.id) }}">
+        <span class="list-icon">{{ icon('paper', 19) }}</span><span class="row-copy"><strong>{{ exam.title }}</strong><span>{{ exam.group_name }} · {{ exam.question_count }} savol</span></span>
+        {% if exam.published %}<span class="tag good">E’lon qilingan</span>{% elif exam.reviews %}<span class="tag warn">{{ exam.reviews }} ta shubhali</span>{% else %}<span class="tag">{{ exam.graded }}/{{ exam.total }} baholandi</span>{% endif %}
+      </a>
+    {% else %}<div class="empty"><span class="empty-icon">{{ icon('paper', 24) }}</span><h3>Testlar shu yerda chiqadi</h3><p>Guruh bilan boshlang yoki tayyor namunani oching.</p></div>{% endfor %}
+  </section>
+  <section class="panel" id="guruhlar">
+    <header class="panel-head"><div><h2>Guruhlaringiz</h2></div><a class="button small" href="{{ url_for('group_catalog') }}">Barchasi</a></header>
+    {% for group in groups[:5] %}<a class="list-row" href="{{ url_for('group_detail', group_id=group.id) }}"><span class="list-icon blue">{{ icon('users', 19) }}</span><span class="row-copy"><strong>{{ group.name }}</strong><span>{{ group.students_count }} o‘quvchi</span></span></a>
+    {% else %}<div class="empty"><span class="empty-icon">{{ icon('users', 22) }}</span><h3>Guruh qo‘shing</h3><p>Excel ro‘yxatini yuklang yoki joylang.</p><a class="button small" href="{{ url_for('new_group') }}">Guruh yaratish</a></div>{% endfor %}
+  </section>
+</div>
+{% endblock %}

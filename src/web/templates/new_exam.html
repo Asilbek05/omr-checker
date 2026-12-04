@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% from 'key_editor.html' import key_editor with context %}
+{% macro variant_card(label, key) %}
+<article class="panel form-panel variant-card" data-variant>
+  <header class="variant-header"><label>Variant kodi<input name="variant_label" value="{{ label }}" required maxlength="10" pattern="[A-Za-z0-9]{1,10}" placeholder="A"></label><button class="button small remove-button" type="button" data-remove-variant hidden>Variantni olib tashlash</button></header>
+  {{ key_editor(key) }}
+  <label class="attach-label">Savollar PDF’i <span class="hint">Ixtiyoriy</span><input type="file" name="variant_pdf" accept="application/pdf,.pdf"></label>
+</article>
+{% endmacro %}
+{% block title %}{{ 'Testdan nusxa olish' if original else 'Yangi test' }} · OMRChecker{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('exam_catalog') }}">Testlarga qaytish</a>
+<header class="page-header"><div><h1>{{ 'Testdan nusxa olish' if original else 'Yangi test' }}</h1><p>{{ original.title if original else 'Test ma’lumotlari va variantlarni ikki qadamda tayyorlang.' }}</p></div></header>
+{% if groups %}
+{% set current_count = request.form.get('question_count', (preset_count|string) if preset_count in (30, 90) else 'custom') %}
+{% set custom_count = request.form.get('custom_count', preset_count if preset_count not in (30, 90) else 20) %}
+<form method="post" enctype="multipart/form-data" class="editor-layout" data-key-form data-wizard data-initial-step="{{ 1 if request.method == 'POST' else 0 }}">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  {% if original %}<input type="hidden" name="copy" value="{{ original.id }}">{% endif %}
+  <div class="editor-main">
+    <section class="panel form-panel fields" data-wizard-stage>
+      <h2>Test ma’lumotlari</h2>
+      <div class="field-row"><label>Test nomi<input name="title" required maxlength="80" value="{{ request.form.get('title', (original.title[:68] ~ ' · nusxa') if original else '') }}" placeholder="Haftalik matematika sinovi"></label><label>Guruh<select name="group_id" required><option value="" disabled {{ 'selected' if selected_group is none }}>Guruhni tanlang</option>{% for group in groups %}<option data-students="{{ group.student_count }}" value="{{ group.id }}" {{ 'selected' if group.id == selected_group }}>{{ group.name }} ({{ group.student_count }})</option>{% endfor %}</select></label></div>
+      <fieldset class="format-picker"><legend>Blanka formati</legend>
+        <label><input type="radio" name="question_count" value="30" {{ 'checked' if current_count == '30' }}> <span><strong>Oddiy test</strong><small>30 savol</small></span></label>
+        <label><input type="radio" name="question_count" value="90" {{ 'checked' if current_count == '90' }}> <span><strong>DTM sinovi</strong><small>90 savol</small></span></label>
+        <label><input type="radio" name="question_count" value="custom" {{ 'checked' if current_count == 'custom' }}> <span><strong>Mos format</strong><small>5–60 savol</small></span></label>
+      </fieldset>
+      <label data-custom-count>Savollar soni<input name="custom_count" type="number" min="5" max="60" value="{{ custom_count }}"><span class="hint">Mos format tanlanganda ishlatiladi.</span></label>
+    </section>
+    <section class="editor-main" data-wizard-stage>
+      <header class="editor-section-head"><h2>Javob kalitlari</h2><button type="button" class="button small" data-add-variant hidden>{{ icon('plus', 16) }} Variant qo‘shish</button></header>
+      {% if original %}<label class="check-line"><input type="checkbox" name="copy_pdf" value="1" {{ 'checked' if request.method == 'GET' or request.form.get('copy_pdf') }}> Avvalgi savollar PDF’larini ko‘chirish</label>{% endif %}
+      <div class="variant-list" data-variant-list>{% for label, key in keys %}{{ variant_card(label, key) }}{% endfor %}</div>
+      <template data-variant-template>{{ variant_card('', '') }}</template>
+    </section>
+  </div>
+  <aside class="editor-aside"><div class="editor-summary"><h2>Test tayyorlash</h2>
+    <ol class="wizard-steps"><li data-wizard-label><span>1</span> Test va guruh</li><li data-wizard-label><span>2</span> Javob kalitlari</li></ol>
+    <p class="editor-status" data-editor-status aria-live="polite"></p>
+    <button class="button primary" type="button" data-wizard-next hidden>Kalitlarga o‘tish</button>
+    <button class="button primary" type="submit" data-wizard-save>{{ icon('check', 18) }} Test yaratish</button>
+    <button class="button" type="button" data-wizard-back hidden>Sozlamalarga qaytish</button>
+  </div></aside>
+</form>
+{% else %}<section class="panel empty"><span class="empty-icon">{{ icon('users', 24) }}</span><h2>Avval faol guruh kerak</h2><p>O‘quvchilarni qo‘shgach, har biriga QR-blankani shu yerdan tayyorlaysiz.</p><a class="button primary" href="{{ url_for('new_group') }}">{{ icon('plus', 18) }} Guruh yaratish</a></section>{% endif %}
+{% endblock %}

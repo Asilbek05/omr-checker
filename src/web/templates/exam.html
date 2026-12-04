@@ -1,0 +1,109 @@
+{% extends 'base.html' %}
+{% block title %}{{ exam.title }} | OMRChecker{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('exam_catalog') }}">Testlarga qaytish</a>
+<header class="page-header">
+  <div><h1>{{ exam.title }}</h1><p>{{ exam.group_name }} · {{ exam.question_count }} savol · {{ points(max_score) }} ball</p></div>
+  <div class="actions">{% if exam.published %}<span class="tag good">E’lon qilingan</span>{% endif %}<a class="button small" href="{{ url_for('new_exam', copy=exam.id) }}">Nusxa olish</a><a class="button primary" href="{{ url_for('exam_report', exam_id=exam.id) }}">{{ icon('chart', 18) }} Tahlil</a></div>
+</header>
+<nav class="workflow" aria-label="Test jarayoni">
+  <a href="#materiallar"><span>1</span> Materiallar</a>
+  {% if not exam.published %}<a href="#skanerlash"><span>2</span> Skanerlash</a>{% endif %}
+  <a href="#natijalar"><span>{{ '2' if exam.published else '3' }}</span> Natijalar</a>
+</nav>
+<section class="metrics" aria-label="Test ko‘rsatkichlari">
+  <div class="metric"><span class="metric-icon">{{ icon('check') }}</span><span>Baholandi</span><strong>{{ graded_count }}<small> / {{ papers|length }}</small></strong></div>
+  <div class="metric"><span class="metric-icon amber">{{ icon('scan') }}</span><span>Tekshiruvda</span><strong>{{ review_count }}</strong></div>
+  <div class="metric"><span class="metric-icon blue">{{ icon('paper') }}</span><span>O‘rtacha ball</span><strong>{{ points(average) if average is not none else '–' }}</strong></div>
+</section>
+<section class="panel materials" id="materiallar">
+  <header class="panel-head material-head"><div><h2>Test materiallari</h2><p>A4 blankalarni 100% masshtabda chop eting.</p></div><a class="button ink" href="{{ url_for('blanks', exam_id=exam.id) }}">{{ icon('download', 18) }} Blankalar PDF</a></header>
+  <div class="material-body">
+    {% for variant in variants %}
+    <div class="variant-line"><strong>{{ variant.label }} varianti</strong>
+      {% if variant.has_pdf %}<a class="button small" href="{{ url_for('download_questions', exam_id=exam.id, label=variant.label) }}">{{ icon('download', 16) }} Savollar PDF’i</a>{% endif %}
+      {% if not exam.published %}<a class="button small" href="{{ url_for('edit_key', exam_id=exam.id, label=variant.label) }}">Kalitni tahrirlash</a>{% endif %}
+    </div>
+    {% endfor %}
+    <details class="question-upload" id="savollar">
+      <summary>Savollar PDF’ini biriktirish</summary>
+      <form method="post" enctype="multipart/form-data" action="{{ url_for('attach_questions', exam_id=exam.id) }}" class="fields">
+        <input type="hidden" name="csrf" value="{{ csrf() }}">
+        <div class="field-row"><label>Variant<select name="variant">{% for variant in variants %}<option value="{{ variant.label }}">{{ variant.label }}</option>{% endfor %}</select></label><label>Fayl<input type="file" name="questions" accept="application/pdf,.pdf" required></label></div>
+        <div><button class="button small" type="submit">Biriktirish</button></div>
+      </form>
+    </details>
+    <details class="question-upload" id="taqsimot" {% if request.args.get('taqsimot') %}open{% endif %}>
+      <summary>O‘quvchilarga variantlar va alohida blankalar</summary>
+      {% for paper in papers %}
+      <div class="assignment-row"><div><b>{{ paper.student_name }}</b><span class="hint">{{ paper.variant }} varianti</span></div>
+        <div class="actions"><a class="button small" href="{{ url_for('blanks', exam_id=exam.id, varaq=paper.code, paket='1') }}">{{ icon('download', 15) }} O‘quvchi paketi</a>
+        {% if variants|length > 1 and not exam.published and paper.answers is none %}<form class="assignment-form" method="post" action="{{ url_for('assign_variant', exam_id=exam.id, code=paper.code) }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><label><span class="sr-only">{{ paper.student_name }} varianti</span><select name="variant">{% for variant in variants %}<option value="{{ variant.label }}" {{ 'selected' if variant.label == paper.variant }}>{{ variant.label }}</option>{% endfor %}</select></label><button class="button small">Saqlash</button></form>{% endif %}</div>
+      </div>
+      {% endfor %}
+    </details>
+  </div>
+</section>
+{% if not exam.published %}
+{% if is_demo %}<section class="demo-callout"><span class="list-icon">{{ icon('spark', 22) }}</span><div><h2>Namuna sinovi</h2><p>Kutiladigan natija 8/10 ball.</p></div><div class="actions"><a class="button small" href="{{ url_for('download_sample', exam_id=exam.id) }}">{{ icon('download', 16) }} Namuna PNG</a><form method="post" action="{{ url_for('grade_sample', exam_id=exam.id) }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="button primary" type="submit">Namunani tekshirish</button></form></div></section>{% endif %}
+<section class="scan-panel" id="skanerlash" aria-labelledby="scan-title">
+  <div class="scan-copy"><span class="scan-symbol">{{ icon('scan', 27) }}</span><div><h2 id="scan-title">Blankalarni skanerlang</h2><p>To‘rtta burchak kadrga tushsin. JPG, PNG yoki PDF.</p></div></div>
+  <form class="upload" method="post" enctype="multipart/form-data" action="{{ url_for('scan', exam_id=exam.id) }}" data-scan-form>
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <button class="button ink" type="button" data-live-camera hidden>{{ icon('camera', 18) }} Jonli kamera</button>
+    <label class="button file-button">{{ icon('camera', 18) }} <span>Suratga olish</span><input type="file" name="photo" accept="image/jpeg,image/png" capture="environment"></label>
+    <label class="button file-button">{{ icon('paper', 18) }} <span>Fayl tanlash</span><input type="file" name="scan" accept="image/jpeg,image/png,application/pdf" multiple></label>
+    <button class="button upload-fallback" type="submit">Tekshirish</button>
+    <p class="upload-status" aria-live="polite" hidden></p>
+  </form>
+  <dialog class="camera-dialog" aria-label="Blankani suratga olish" data-camera-dialog><div class="camera-head"><h2>Blankani kadrlang</h2><button type="button" class="button small" data-camera-close>Yopish</button></div><div class="camera-view"><video playsinline autoplay muted></video></div><p>To‘rtta burchak to‘liq ko‘rinsin.</p><button class="button primary" type="button" data-camera-capture disabled>{{ icon('camera', 18) }} Suratni tekshirish</button></dialog>
+</section>
+{% endif %}
+{% if outcomes %}
+<section class="panel outcomes" aria-live="polite" tabindex="-1">
+  <header class="panel-head"><h2>Skan natijalari</h2><span class="tag">{{ outcomes|length }} ta</span></header>
+  {% for result in outcomes %}<div class="list-row">
+    <span class="row-copy"><strong>{{ result.student or result.filename or 'Yuklama' }}</strong>
+    <span>{% if result.page and not result.student %}{{ result.page }}-sahifa · {% endif %}{% if result.status == 'error' %}{{ result.message }}{% elif result.status == 'wrong_exam' %}Blanka boshqa testga tegishli yoki topilmadi.{% elif result.status == 'duplicate' %}Bu blanka avval skanerlangan.{% elif result.status == 'closed' %}Test yopilgan.{% endif %}</span></span>
+    {% if result.status == 'graded' %}<span class="tag good">{{ points(result.score) }} / {{ points(max_score) }}</span>{% elif result.status == 'review' %}<a class="button small primary" href="{{ url_for('review', exam_id=exam.id, code=result.code) }}">Tekshirish</a>{% endif %}
+  </div>{% endfor %}
+</section>
+{% endif %}
+<section class="panel results-panel" id="natijalar" data-results>
+  <header class="panel-head result-head">
+    <h2>Natijalar</h2>
+    <div class="actions">
+      <a class="button small" href="{{ url_for('exam_report', exam_id=exam.id) }}">{{ icon('chart', 16) }} Tahlil</a><a class="button small" href="{{ url_for('export_csv', exam_id=exam.id) }}">{{ icon('download', 16) }} CSV</a>
+      <form method="post" action="{{ url_for('publish', exam_id=exam.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf() }}">
+        <button class="button small {{ 'primary' if not exam.published }}" name="action" value="{{ 'reopen' if exam.published else 'publish' }}" type="submit" {{ 'disabled' if not exam.published and (not graded_count or review_count) }}>{{ 'Testni qayta ochish' if exam.published else 'E’lon qilish' }}</button>
+      </form>
+    </div>
+  </header>
+  {% if review_count and not exam.published %}<p class="results-hint">E’lon qilishdan oldin {{ review_count }} ta shubhali blankani tekshiring.</p>{% endif %}
+  <div class="results-filters" data-result-filters hidden>
+    <label><span class="sr-only">O‘quvchini qidirish</span><input data-result-search type="search" placeholder="O‘quvchini qidirish"></label>
+    <label><span class="sr-only">Natija holati</span><select data-result-status><option value="">Barcha holatlar</option><option value="review">Tekshirish kerak</option><option value="waiting">Kutilmoqda</option><option value="graded">Baholandi</option></select></label>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">O‘quvchi</th><th scope="col">Variant</th><th scope="col">Holat</th><th scope="col">Ball</th><th scope="col"><span class="sr-only">Amal</span></th></tr></thead>
+      <tbody>
+      {% for paper in papers %}
+        {% set state = 'graded' if paper.score is not none else 'review' if paper.answers is not none else 'waiting' %}
+        <tr data-result-row="{{ state }}">
+          <th scope="row">{{ paper.student_name }}</th><td>{{ paper.variant }}</td>
+          <td>{% if state == 'graded' %}<span class="tag good">Baholandi</span>{% elif state == 'review' %}<span class="tag warn">Tekshirish kerak</span>{% else %}<span class="tag">Kutilmoqda</span>{% endif %}</td>
+          <td class="num">{{ points(paper.score) if paper.score is not none else '–' }}</td>
+          <td class="actions-cell">{% if not exam.published %}
+            <a class="button small {{ 'primary' if state == 'review' }}" href="{{ url_for('review', exam_id=exam.id, code=paper.code) }}">{{ 'Tekshirish' if state == 'review' else 'Javob kiritish' if state == 'waiting' else 'Tahrirlash' }}</a>
+            {% elif state == 'graded' %}{% set result_url = url_for('student_result', token=paper.result_token) %}
+            <a class="button small" data-copy href="{{ result_url }}">{{ icon('link', 16) }} <span>Havola</span></a>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="results-hint" data-result-empty hidden>Qidiruvga mos o‘quvchi topilmadi.</p>
+</section>
+{% endblock %}
