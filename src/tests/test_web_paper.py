@@ -188,10 +188,9 @@ def test_accounts_demo_and_private_data(tmp_path):
     app = create_app(tmp_path)
     app.testing = True
     owner = app.test_client()
-    registration = register_account(owner, "teacher@example.test").get_data(as_text=True)
-    recovery = re.search(r'<code id="recovery-code">([^<]+)</code>', registration)[1]
-    assert "recovery-code" not in owner.get("/sozlamalar").get_data(as_text=True)
-    owner.get("/panel")
+    registration = register_account(owner, "teacher@example.test")
+    assert registration.request.path == "/panel"
+    assert "Baholash markazi" in registration.get_data(as_text=True)
     demo = owner.post("/namuna", data=csrf(owner))
     assert demo.status_code == 303
     path = demo.location.split("#")[0]
@@ -212,14 +211,6 @@ def test_accounts_demo_and_private_data(tmp_path):
     restarted = create_app(tmp_path).test_client()
     restarted.set_cookie("session", signed_in)
     assert restarted.get(path).status_code == 200
-    claimant = app.test_client()
-    claimant.get("/parolni-tiklash")
-    response = claimant.post("/parolni-tiklash", data={
-        **csrf(claimant), "email": "teacher@example.test", "recovery": recovery,
-        "password": "new-local-password",
-    })
-    assert response.status_code == 303
-    assert owner.get(path).status_code == 302
 
 
 def test_import_copy_and_individual_packets(tmp_path):

@@ -402,19 +402,15 @@ function init(root) {
       catalog.querySelector('[data-catalog-empty]').hidden = !key || rows.some(row => !row.hidden);
     });
   }
-  for (const button of root.querySelectorAll('[data-copy-text]')) {
-    button.hidden = !navigator.clipboard;
-    button.addEventListener('click', async () => {
-      const text = document.getElementById(button.dataset.copyText);
-      try {
-        await navigator.clipboard.writeText(text.textContent);
-        button.textContent = 'Nusxalandi';
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(text);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
+  for (const field of root.querySelectorAll('[data-password-field]')) {
+    const input = field.querySelector('input');
+    const button = field.querySelector('[data-password-visibility]');
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const visible = input.type === 'password';
+      input.type = visible ? 'text' : 'password';
+      button.textContent = visible ? 'Yashirish' : 'Ko‘rsatish';
+      button.setAttribute('aria-pressed', String(visible));
     });
   }
   for (const link of root.querySelectorAll('[data-copy]')) {

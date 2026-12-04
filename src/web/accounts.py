@@ -2,14 +2,22 @@ import hmac
 import re
 import sqlite3
 from collections import deque
+from hashlib import sha256
 from secrets import token_urlsafe
 from threading import Lock
-from time import monotonic
+from time import monotonic, time
 
 from flask import flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .reset_mail import PasswordResetMailer, SMTPSettings
 from .store import checked_title
+
+
+RESET_LIFETIME = 30 * 60
+RESET_RESEND_DELAY = 60
+RESET_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
+RESET_NOTICE = "Agar email hisobga bog‘langan bo‘lsa, tiklash havolasi yuboriladi."
 
 
 def current_account(db, legacy_enabled):
@@ -44,6 +52,9 @@ def validate_password(password):
 
 
 def install_accounts(app, db, legacy_password):
+    smtp_settings = SMTPSettings.from_environment()
+    mailer = PasswordResetMailer(smtp_settings, app.logger) if smtp_settings else None
+    app.config["PASSWORD_RESET_ENABLED"] = mailer is not None
     legacy_hash = generate_password_hash(legacy_password) if legacy_password else None
     dummy_hash = generate_password_hash(token_urlsafe(24))
     attempts = deque(maxlen=400)
@@ -100,9 +111,7 @@ def install_accounts(app, db, legacy_password):
                 password = request.form.get("password", "")
                 validate_password(password)
                 supplied = request.form.get("import_code", "").strip()
-                recovery = token_urlsafe(15)
                 password_hash = generate_password_hash(password)
-                recovery_hash = generate_password_hash(recovery)
                 with db() as connection:
                     connection.execute("BEGIN IMMEDIATE")
                     if supplied:
@@ -110,54 +119,85 @@ def install_accounts(app, db, legacy_password):
                         if current is None or not hmac.compare_digest(current[0].encode(), supplied.encode()):
                             raise ValueError("Ko‘chirish kodi xato yoki ishlatilgan.")
                     account_id = connection.execute("""
-                        INSERT INTO accounts(name, email, password_hash, recovery_hash) VALUES(?, ?, ?, ?)
-                    """, (name, email, password_hash, recovery_hash)).lastrowid
+                        INSERT INTO accounts(name, email, password_hash) VALUES(?, ?, ?)
+                    """, (name, email, password_hash)).lastrowid
                     if supplied:
                         connection.execute("UPDATE groups SET owner_id = ? WHERE owner_id = 0", (account_id,))
                         connection.execute("DELETE FROM app_settings WHERE key = 'legacy_import'")
                 sign_in(lookup(email))
-                session["new_recovery"] = recovery
-                return redirect(url_for("profile"), 303)
+                return redirect(destination(), 303)
             except ValueError as error:
                 flash(str(error), "error")
             except sqlite3.IntegrityError:
                 flash("Bu email orqali hisob ochilgan. Kirish sahifasidan foydalaning.", "error")
-        return render_template("register.html", can_import=import_code is not None)
+        return render_template("register.html", can_import=import_code is not None, next_page=destination())
 
     @app.route("/parolni-tiklash", methods=["GET", "POST"])
     def recover():
-        if request.method == "POST":
+        if request.method == "POST" and mailer:
             email = request.form.get("email", "").strip().casefold()[:254]
-            account = lookup(email)
-            code = request.form.get("recovery", "").strip()
-            if allow_attempt(email) and len(code) <= 80 and check_password_hash(
-                (account["recovery_hash"] if account else None) or dummy_hash, code
-            ) and account:
-                try:
-                    password = request.form.get("password", "")
-                    validate_password(password)
-                    recovery = token_urlsafe(15)
+            if allow_attempt(f"reset:{email}"):
+                account = lookup(email)
+                if account:
+                    token = token_urlsafe(32)
+                    digest = sha256(token.encode()).hexdigest()
+                    expires = int(time()) + RESET_LIFETIME
                     with db() as connection:
-                        changed = connection.execute("""
-                            UPDATE accounts SET password_hash = ?, recovery_hash = ?, session_version = session_version + 1
-                            WHERE id = ? AND recovery_hash = ?
-                        """, (generate_password_hash(password), generate_password_hash(recovery), account["id"], account["recovery_hash"]))
-                    if changed.rowcount:
-                        sign_in(lookup(email))
-                        session["new_recovery"] = recovery
-                        flash("Yangi parol saqlandi.", "success")
-                        return redirect(url_for("profile"), 303)
-                except ValueError as error:
-                    flash(str(error), "error")
-                    return render_template("recover.html")
-            flash("Email yoki tiklash kodi mos kelmadi. Qayta tekshiring.", "error")
+                        issued = connection.execute("""
+                            INSERT INTO password_resets(account_id, token_hash, expires_at)
+                            SELECT id, ?, ? FROM accounts WHERE id = ? AND session_version = ?
+                            ON CONFLICT(account_id) DO UPDATE SET
+                                token_hash = excluded.token_hash,
+                                expires_at = excluded.expires_at
+                            WHERE password_resets.expires_at <= excluded.expires_at - ?
+                        """, (digest, expires, account["id"], account["session_version"], RESET_RESEND_DELAY))
+                    if issued.rowcount and not mailer.enqueue(email, url_for("reset_password", token=token)):
+                        with db() as connection:
+                            connection.execute("DELETE FROM password_resets WHERE token_hash = ?", (digest,))
+            flash(RESET_NOTICE, "success")
+            return redirect(url_for("recover"), 303)
         return render_template("recover.html")
+
+    @app.route("/parolni-yangilash/<token>", methods=["GET", "POST"])
+    def reset_password(token):
+        if not RESET_TOKEN_PATTERN.fullmatch(token):
+            return render_template("reset_password.html", valid=False), 400
+        digest = sha256(token.encode()).hexdigest()
+        reset = db().execute("""
+            SELECT account_id FROM password_resets WHERE token_hash = ? AND expires_at > ?
+        """, (digest, int(time()))).fetchone()
+        if reset is None:
+            return render_template("reset_password.html", valid=False), 400
+
+        if request.method == "POST":
+            new_password = request.form.get("password", "")
+            try:
+                validate_password(new_password)
+                if new_password != request.form.get("confirm_password"):
+                    raise ValueError("Parollar mos kelmadi.")
+                password_hash = generate_password_hash(new_password)
+                with db() as connection:
+                    consumed = connection.execute("""
+                        DELETE FROM password_resets WHERE token_hash = ? AND expires_at > ?
+                    """, (digest, int(time())))
+                    if not consumed.rowcount:
+                        return render_template("reset_password.html", valid=False), 400
+                    connection.execute("""
+                        UPDATE accounts SET password_hash = ?, session_version = session_version + 1
+                        WHERE id = ?
+                    """, (password_hash, reset["account_id"]))
+                session.clear()
+                flash("Yangi parol saqlandi. Hisobingizga kiring.", "success")
+                return redirect(url_for("login"), 303)
+            except ValueError as error:
+                flash(str(error), "error")
+        return render_template("reset_password.html", valid=True)
 
     @app.route("/sozlamalar", methods=["GET", "POST"])
     def profile():
         account = g.account
         if not account["id"]:
-            return render_template("profile.html", account=account, recovery=None)
+            return render_template("profile.html", account=account)
         if request.method == "POST":
             try:
                 name = checked_title(request.form.get("name", account["name"]), "Ism")
@@ -172,21 +212,21 @@ def install_accounts(app, db, legacy_password):
                         raise ValueError("Joriy parol xato.")
                     password = request.form.get("password", "")
                     validate_password(password)
-                    recovery = token_urlsafe(15)
+                    password_hash = generate_password_hash(password)
                     with db() as connection:
                         changed = connection.execute("""
-                            UPDATE accounts SET password_hash = ?, recovery_hash = ?, session_version = session_version + 1
+                            UPDATE accounts SET password_hash = ?, session_version = session_version + 1
                             WHERE id = ? AND session_version = ?
-                        """, (generate_password_hash(password), generate_password_hash(recovery), account["id"], account["session_version"]))
-                    if not changed.rowcount:
-                        raise ValueError("Sozlamalar boshqa oynada yangilandi. Qayta kiring.")
+                        """, (password_hash, account["id"], account["session_version"]))
+                        if not changed.rowcount:
+                            raise ValueError("Sozlamalar boshqa oynada yangilandi. Qayta kiring.")
+                        connection.execute("DELETE FROM password_resets WHERE account_id = ?", (account["id"],))
                     sign_in(lookup(account["email"]))
-                    session["new_recovery"] = recovery
                     flash("Parol yangilandi.", "success")
             except ValueError as error:
                 flash(str(error), "error")
             return redirect(url_for("profile"), 303)
-        return render_template("profile.html", account=account, recovery=session.pop("new_recovery", None))
+        return render_template("profile.html", account=account)
 
     @app.post("/chiqish")
     def logout():

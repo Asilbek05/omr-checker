@@ -1,15 +1,17 @@
 {% extends 'auth_shell.html' %}
+{% from 'password_field.html' import password_field %}
 {% block title %}Kirish · OMRChecker{% endblock %}
+{% block heading %}Hisobga kirish{% endblock %}
+{% block intro %}Guruhlar va natijalar panelini oching.{% endblock %}
 {% block auth %}
-<h1>Xush kelibsiz</h1><p>O‘qituvchi hisobingizga kiring.</p>
-<form class="fields" method="post">
+<form class="fields auth-fields" method="post">
   <input type="hidden" name="csrf" value="{{ csrf() }}">
   <input type="hidden" name="next" value="{{ next_page }}">
-  <label>Email<input type="email" name="email" autocomplete="username" value="{{ request.form.get('email', '') }}" placeholder="ism@markaz.uz" {{ 'required' if not allow_legacy }}></label>
-  <label>Parol<input type="password" name="password" autocomplete="current-password" maxlength="512" required></label>
-  <div class="auth-links"><a href="{{ url_for('recover') }}">Parolni tiklash</a></div>
+  <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ request.form.get('email', '') }}" placeholder="ism@markaz.uz" {{ 'required' if not allow_legacy }}></label>
+  {{ password_field('password', 'Parol', 'current-password') }}
+  <p class="auth-inline"><a href="{{ url_for('recover') }}">Parol esdan chiqdimi?</a></p>
   <button class="button primary" type="submit">Kirish</button>
 </form>
-{% if allow_legacy %}<p class="hint">Oldingi markaz paroli bilan kirishda email maydoni bo‘sh qolishi mumkin.</p>{% endif %}
-<p>Hisobingiz yo‘qmi? <a href="{{ url_for('register') }}">Hisob ochish</a></p>
+{% if allow_legacy %}<p class="hint auth-help">Markaz paroli bilan kirishda emailni bo‘sh qoldiring.</p>{% endif %}
+<p class="auth-footer">Hisobingiz yo‘qmi? <a href="{{ url_for('register', next=next_page) }}">Hisob ochish</a></p>
 {% endblock %}

@@ -1,11 +1,18 @@
 {% extends 'base.html' %}
 {% block content %}
 <div class="auth-layout">
-  <section class="auth-visual">
-    <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">{{ icon('scan', 23) }}</span><span>OMRChecker</span></a>
-    <div><h2>Qog‘ozdagi testdan tayyor natijagacha.</h2><p>Blankalarni tekshirishga ketgan vaqtni darsga qaytaring.</p></div>
-    <div class="auth-flow"><span>{{ icon('users') }} Guruh</span><span>{{ icon('paper') }} Test</span><span>{{ icon('scan') }} Skan</span><span>{{ icon('chart') }} Natija</span></div>
+  <a class="brand auth-brand" href="{{ url_for('home') }}"><span class="brand-icon">{{ icon('scan', 22) }}</span><span>OMRChecker</span></a>
+  <section class="auth-card" aria-labelledby="auth-title">
+    <header class="auth-heading">
+      <span class="auth-icon">{{ icon(self.auth_icon()|trim, 23) }}</span>
+      <h1 id="auth-title">{% block heading %}{% endblock %}</h1>
+      <p>{% block intro %}{% endblock %}</p>
+    </header>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <p class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% block auth %}{% endblock %}
   </section>
-  <section class="auth-form">{% block auth %}{% endblock %}</section>
 </div>
 {% endblock %}
+{% block auth_icon %}lock{% endblock %}

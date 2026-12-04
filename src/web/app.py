@@ -60,7 +60,8 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False):
     @app.before_request
     def require_teacher_and_csrf():
         g.account = current_account(db, bool(password)) if request.endpoint != "static" else None
-        if request.endpoint not in ("static", "home", "login", "register", "recover", "student_result") and g.account is None:
+        public_pages = {"static", "home", "login", "register", "recover", "reset_password", "student_result"}
+        if request.endpoint not in public_pages and g.account is None:
             return redirect(url_for("login", next=request.path) if request.method == "GET" else url_for("login"))
         if request.method == "POST":
             expected = session.get("csrf", "")
@@ -75,7 +76,10 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False):
                 session["csrf"] = token_urlsafe(24)
             return session["csrf"]
 
-        return {"csrf": csrf, "points": format_points, "options": OPTIONS}
+        return {
+            "csrf": csrf, "points": format_points, "options": OPTIONS,
+            "password_reset_enabled": app.config["PASSWORD_RESET_ENABLED"],
+        }
 
     @app.after_request
     def headers(response):

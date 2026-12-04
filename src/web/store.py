@@ -32,13 +32,17 @@ CREATE TABLE IF NOT EXISTS accounts (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
-    recovery_hash TEXT,
     session_version INTEGER NOT NULL DEFAULT 0,
     demo_exam_id INTEGER
 );
 INSERT OR IGNORE INTO accounts(id, name, email, password_hash)
 VALUES(0, 'O‘qituvchi', '', '');
 CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS password_resets (
+    account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+    token_hash TEXT NOT NULL UNIQUE,
+    expires_at INTEGER NOT NULL
+);
 {GROUP_TABLE.format(table='groups')};
 CREATE TABLE IF NOT EXISTS students (
     id INTEGER PRIMARY KEY,

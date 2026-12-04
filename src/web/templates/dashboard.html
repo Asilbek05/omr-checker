@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Umumiy ko‘rinish · OMRChecker{% endblock %}
 {% block content %}
-<header class="page-header"><div><h1>Baholash markazi</h1><p>{{ g.account.name }}, guruhlaringiz va sinovlaringiz shu yerda.</p></div><a class="button primary" href="{{ url_for('new_exam') }}">{{ icon('plus', 18) }} Yangi test</a></header>
+<header class="page-header"><div><h1>Baholash markazi</h1><p>{{ g.account.name }}, guruhlaringiz va sinovlaringiz shu yerda.</p></div>{% if groups %}<a class="button primary" href="{{ url_for('new_exam') }}">{{ icon('plus', 18) }} Yangi test</a>{% endif %}</header>
 <section class="dashboard-hero" aria-labelledby="next-title">
   <div><span class="hero-kicker">{{ icon('spark', 15) }} {{ 'Navbatdagi ish' if active else 'Ishni boshlash' }}</span>
     <h2 id="next-title">{{ active.title if active else 'Birinchi sinovni tayyorlang' }}</h2>

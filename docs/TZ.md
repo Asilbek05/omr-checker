@@ -4,7 +4,7 @@ O‘qituvchi qog‘oz testni tayyorlaydi va tekshiradi. O‘quvchi o‘z natijas
 
 ## Ish jarayoni
 
-1. **Hisob.** Brauzerda ro‘yxatdan o‘tish, parol bilan kirish va tiklash kodi. Har bir hisob o‘z guruhlari va testlariga kiradi.
+1. **Hisob.** Brauzerda ro‘yxatdan o‘tish, parol bilan kirish va email orqali tiklash. Tiklash havolasi 30 daqiqa amal qiladi va bir marta ishlatiladi. Har bir hisob o‘z guruhlari va testlariga kiradi.
 2. **Guruh.** Ismlarni kiritish yoki CSV/TSV’dan olish. Tahrirlash, arxiv va testlar tarixi.
 3. **Test.** Oddiy test 5–60 savol, DTM sinovi 90 savol. A–D kalitlari, variant PDF’i va testdan nusxa olish.
 4. **Chop etish.** Guruh uchun A4 QR-blankalar. O‘quvchi paketi tegishli variant savollari va javob varaqasidan iborat.
@@ -24,4 +24,5 @@ O‘qituvchi qog‘oz testni tayyorlaydi va tekshiradi. O‘quvchi o‘z natijas
 - Tayyor namuna QR orqali 8/10 chiqadi.
 - 30 va 90 savollik testda ball tegishli variant kalitidan hisoblanadi.
 - E’lon qilinmagan natija va boshqa hisobning testlari yopiq.
+- Parol tiklanganda eski seanslar yopiladi va o‘qituvchi yangi parol bilan kiradi.
 - Pilotda iPhone va Android’da kamida 100 ta bosma varaqni qo‘lda tekshirilgan javoblar bilan solishtirish kerak.

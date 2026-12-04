@@ -1,10 +1,8 @@
 {% extends 'base.html' %}
+{% from 'password_field.html' import password_field %}
 {% block title %}Hisob sozlamalari · OMRChecker{% endblock %}
 {% block content %}
 <header class="page-header"><div><h1>Hisob sozlamalari</h1><p>Profil va panelga kirish ma’lumotlari.</p></div><a class="button primary" href="{{ url_for('dashboard') }}">Panelga o‘tish</a></header>
-{% if recovery %}
-<section class="recovery-card"><div><h2>Tiklash kodini saqlang</h2><p>Parol esdan chiqsa shu kod bilan qayta kirasiz. Kod bu sahifada bir marta ko‘rinadi.</p></div><code id="recovery-code">{{ recovery }}</code><button class="button" type="button" data-copy-text="recovery-code">Koddan nusxa olish</button></section>
-{% endif %}
 {% if account.id %}
 <div class="dashboard-grid profile-grid">
   <form class="panel form-panel fields" method="post"><h2>Profil</h2>
@@ -15,8 +13,8 @@
   </form>
   <form class="panel form-panel fields" method="post"><h2>Parolni yangilash</h2>
     <input type="hidden" name="csrf" value="{{ csrf() }}">
-    <label>Joriy parol<input type="password" name="current" autocomplete="current-password" required></label>
-    <label>Yangi parol<input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+    {{ password_field('current', 'Joriy parol', 'current-password') }}
+    {{ password_field('password', 'Yangi parol', 'new-password', 8) }}
     <div><button class="button" name="action" value="password">Yangilash</button></div>
   </form>
 </div>

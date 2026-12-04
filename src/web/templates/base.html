@@ -9,6 +9,8 @@
 {% elif name == 'download' %}<path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>
 {% elif name == 'camera' %}<path d="M4 7h4l2-3h4l2 3h4a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3"/>
 {% elif name == 'link' %}<path d="M10 13a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-2 2m2.7 5a4 4 0 0 0-5.7 0L5 14.3a4 4 0 0 0 5.7 5.7l2-2"/>
+{% elif name == 'lock' %}<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2"/>
+{% elif name == 'mail' %}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/>
 {% elif name == 'chart' %}<path d="M4 19h16M7 15v-4m5 4V5m5 10V8"/>
 {% elif name == 'upload' %}<path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/>
 {% elif name == 'settings' %}<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9 7 7m10 10 2.1 2.1m0-14.2L17 7M7 17l-2.1 2.1"/>
@@ -29,8 +31,8 @@
   <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 </head>
 {% set landing = request.endpoint == 'home' %}
-{% set auth_page = request.endpoint in ('login', 'register', 'recover') %}
-{% set workspace = g.account and not landing and request.endpoint not in ('student_result', 'recover') %}
+{% set auth_page = request.endpoint in ('login', 'register', 'recover', 'reset_password') %}
+{% set workspace = g.account and not landing and not auth_page and request.endpoint != 'student_result' %}
 <body class="{{ 'workspace' if workspace else 'site' if landing else 'standalone' }}">
   {% if workspace %}
   <aside class="sidebar">
@@ -55,9 +57,11 @@
   </header>
   {% endif %}
   <main class="{{ 'content' if workspace else 'site-content' if landing else 'centered auth-center' if auth_page else 'centered' }}">
-    {% for category, message in get_flashed_messages(with_categories=true) %}
+    {% if not auth_page %}
+      {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="alert {{ category }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
-    {% endfor %}
+      {% endfor %}
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>
