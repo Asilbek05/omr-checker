@@ -409,14 +409,26 @@ class ScannedPage:
         value = (0 if tens == "-" else int(tens)) * 10 + int(units)
         return value or None
 
-    def _crop(self, box, pad=2):
+    def _crop(self, box, pad=3):
         x0, y0, x1, y1 = box
         return self.paper[int((y0 + pad) * SCALE):int((y1 - pad) * SCALE),
                           int((x0 + pad) * SCALE):int((x1 - pad) * SCALE)]
 
     def name_jpeg(self):
-        crop = (self._crop(NAME_BOX) * 255).astype(np.uint8)
-        return cv2.imencode(".jpg", crop, [cv2.IMWRITE_JPEG_QUALITY, 82])[1].tobytes()
+        """Qo‘lda yozilgan ism: fon oqartiriladi, rasm yozuv atrofidan qirqiladi. Ism yo‘q bo‘lsa None."""
+        crop = self._crop(NAME_BOX).copy()
+        label_x, label_y = (int((value - 3) * SCALE) for value in NAME_LABEL[2:])
+        crop[:label_y, :label_x] = 1.0
+        clean = np.clip((crop - 0.35) / 0.45, 0, 1)
+        ink = cv2.morphologyEx((clean < 0.5).astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+        if int(ink.sum()) < 60:
+            return None
+        ys, xs = np.nonzero(ink)
+        pad = 10
+        y0, y1 = max(0, ys.min() - pad), min(ink.shape[0], ys.max() + pad + 1)
+        x0, x1 = max(0, xs.min() - pad), min(ink.shape[1], xs.max() + pad + 1)
+        trimmed = (clean[y0:y1, x0:x1] * 255).astype(np.uint8)
+        return cv2.imencode(".jpg", trimmed, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
 
     def sheet_jpeg(self):
         image = (self.paper * 255).astype(np.uint8)
@@ -424,22 +436,19 @@ class ScannedPage:
 
 
 def name_signature(jpeg):
-    """Qo‘lda yozilgan ism izining kichik ikkilik xaritasi (bir varaqni qayta skanerlashni aniqlash uchun)."""
+    """Ism izining kichik ikkilik xaritasi (bir varaqni qayta skanerlashni aniqlash uchun). Ism yo‘q bo‘lsa None."""
+    if not jpeg:
+        return None
     image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_GRAYSCALE)
     if image is None:
         return None
-    ink = (image < 150).astype(np.uint8)
-    x0, y0, x1, y1 = (int(value * SCALE) for value in NAME_LABEL)
-    ink[y0:y1, x0:x1] = 0
-    small = cv2.resize(ink.astype(np.float32), (image.shape[1] // 4, image.shape[0] // 4), interpolation=cv2.INTER_AREA)
-    return cv2.dilate((small > 0.15).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+    small = cv2.resize((image < 128).astype(np.float32), (96, 24), interpolation=cv2.INTER_AREA)
+    return cv2.dilate((small > 0.12).astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
 
 
 def same_handwriting(first, second):
-    if first is None or second is None or first.shape != second.shape:
-        return False
-    if first.sum() < 25 and second.sum() < 25:
-        return True
+    if first is None or second is None:
+        return first is None and second is None
     union = np.logical_or(first, second).sum()
     return bool(union) and np.logical_and(first, second).sum() / union >= 0.45
 
@@ -451,7 +460,7 @@ def overlay(sheet_jpeg, count, answers, key, variant_labels="", variant=None):
     if image is None:
         return sheet_jpeg
     positions, _, gap = question_positions(count)
-    green, red, amber, blue = (60, 150, 22), (52, 52, 214), (0, 150, 230), (200, 120, 20)
+    green, red, amber, blue, neutral = (60, 150, 22), (52, 52, 214), (0, 150, 230), (200, 120, 20), (70, 70, 70)
     radius = int(RADIUS * SCALE) + 3
 
     def ring(center, color, thickness=3):
@@ -467,7 +476,7 @@ def overlay(sheet_jpeg, count, answers, key, variant_labels="", variant=None):
                           (int((x1 + 11) * SCALE), int((y0 + gap / 2 - 2) * SCALE)), amber, 3)
             continue
         if answer in OPTIONS:
-            ring(row[OPTIONS.index(answer)], green if correct is None or answer == correct else red)
+            ring(row[OPTIONS.index(answer)], neutral if correct is None else green if answer == correct else red)
         if correct and answer != correct:
             ring(row[OPTIONS.index(correct)], blue, 2)
     if variant and len(variant_labels) > 1 and variant in variant_labels:

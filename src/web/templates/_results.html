@@ -3,7 +3,7 @@
 <div class="stats">
   <div class="stat"><b>{{ stats.sheets }}</b><span>varaq</span></div>
   <div class="stat"><b>{{ stats.average ~ '%' if stats.average is not none else '—' }}</b><span>o‘rtacha</span></div>
-  <div class="stat"><b>{{ points(stats.best.points) if stats.best else '—' }}</b><span>eng yuqori ball</span></div>
+  <div class="stat"><b>{{ points(stats.best.points) if stats.best else '—' }}</b><span>eng yuqori</span></div>
   {% if stats.review %}
   {% set first_review = (items|selectattr('status', 'equalto', 'review')|first) %}
   <a class="stat stat-warn" href="{{ url_for('result_page', result_id=first_review.id) }}"><b>{{ stats.review }}</b><span>tekshirish kerak {{ icon('right', 14) }}</span></a>
@@ -28,7 +28,7 @@
           <td class="c-who"><a href="{{ url_for('result_page', result_id=item.id) }}">
             {% if item.name %}<span class="who-name">{{ item.name }}</span>
             {% elif item.has_name_image %}<img class="who-img" src="{{ url_for('name_image', result_id=item.id, v=(item.image_hash or '')[:8]) }}" alt="Qo‘lda yozilgan ism" loading="lazy">
-            {% else %}<span class="muted">Ism yo‘q</span>{% endif %}
+            {% else %}<span class="muted">Ism yozilmagan</span>{% endif %}
           </a></td>
           {% if test.variants|length > 1 %}<td>{{ item.variant or '?' }}</td>{% endif %}
           <td class="c-score">

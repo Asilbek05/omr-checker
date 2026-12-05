@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#F3F1EC">
   <meta name="robots" content="noindex">
+  <meta name="csrf" content="{{ csrf() }}">
   <title>{% block title %}OMRChecker{% endblock %}</title>
   <link rel="icon" href="{{ url_for('static', filename='logo.svg') }}" type="image/svg+xml">
   <link rel="preload" href="{{ url_for('static', filename='fonts/manrope.woff2') }}" as="font" type="font/woff2" crossorigin>

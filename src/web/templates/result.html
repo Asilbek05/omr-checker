@@ -42,10 +42,11 @@
 
     <div class="answers" data-answers>
       {% for answer in result.answers %}{% set n = loop.index %}
-      <div class="aq {{ 'is-unclear' if answer in '?*' }}" data-q="{{ n }}">
+      <div class="aq {{ 'is-unclear' if answer == '?' }}" data-q="{{ n }}" data-initial="{{ answer }}">
         <span class="aq-n">{{ n }}</span>
         <input type="radio" name="q{{ n }}" value="-" class="aq-blank" {{ 'checked' if answer == '-' }} aria-label="{{ n }}-savol bo‘sh">
         {% for option in options %}<label class="{{ 'is-key' if key and key[n - 1] == option }}"><input type="radio" name="q{{ n }}" value="{{ option }}" {{ 'checked' if answer == option }}><span>{{ option }}</span></label>{% endfor %}
+        {% if answer == '*' %}<span class="aq-multi" title="Bir nechta javob bo‘yalgan">2+</span>{% endif %}
       </div>
       {% endfor %}
     </div>

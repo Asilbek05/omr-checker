@@ -315,7 +315,7 @@ a.stat-warn:hover { border-color: var(--warn); color: var(--warn); }
 .c-pct span { display: inline-block; width: 44px; text-align: right; font-weight: 750; color: var(--ink-2); }
 .c-who a { color: var(--ink); display: inline-flex; align-items: center; min-height: 40px; }
 .who-name { font-weight: 700; }
-.who-img { height: 38px; max-width: 260px; object-fit: contain; object-position: left center; mix-blend-mode: multiply; }
+.who-img { height: 40px; max-width: 260px; object-fit: contain; object-position: left center; mix-blend-mode: multiply; }
 .flag { display: inline-grid; place-items: center; width: 17px; height: 17px; margin-left: 5px; border-radius: 50%; background: var(--warn); color: #fff; font-size: 11px; font-weight: 800; vertical-align: 1px; }
 progress { -webkit-appearance: none; appearance: none; width: 90px; height: 8px; border: 0; border-radius: 99px; background: var(--line); overflow: hidden; vertical-align: middle; }
 progress::-webkit-progress-bar { background: var(--line); border-radius: 99px; }
@@ -395,6 +395,8 @@ progress.p3 { --c: var(--good); }
 .aq.is-right label input:checked + span { background: var(--good); border-color: var(--good); }
 .aq.is-wrong label input:checked + span { background: var(--bad); border-color: var(--bad); }
 .aq label input:focus-visible + span { outline: 3px solid var(--brand-soft); }
+.aq-multi { margin-left: 2px; padding: 2px 6px; border-radius: 6px; background: var(--bad-soft); color: var(--bad); font-size: 11px; font-weight: 800; }
+.aq:has(input:not(.aq-blank):checked) .aq-multi { display: none; }
 .aq.is-unclear { background: var(--warn-soft); box-shadow: inset 0 0 0 1.5px var(--warn-line); }
 .result-delete { margin-top: 18px; }
 
@@ -422,7 +424,8 @@ progress.p3 { --c: var(--good); }
   .topnav-link { display: none; }
   .btn-scan { min-height: 42px; }
   .grid-2 { grid-template-columns: 1fr; }
-  .card { padding: 18px; border-radius: 14px; }
+  .card { border-radius: 14px; }
+  .card:not(.scanner):not(.results):not(.analysis):not(.sheet-view) { padding: 18px; }
   .scanner-drop { padding: 18px; }
   .scanner-actions { width: 100%; }
   .scanner-actions .btn { flex: 1; }
@@ -434,8 +437,14 @@ progress.p3 { --c: var(--good); }
   .rtable th:first-child, .rtable td:first-child { padding-left: 16px; }
   .rtable th:last-child, .rtable td:last-child { padding-right: 16px; }
   .rtable td, .rtable th { padding-left: 8px; padding-right: 8px; }
-  .c-pct progress { display: none; }
-  .c-pct { width: 52px; }
+  .c-pct { display: none; }
+  .c-who a { max-width: 46vw; }
+  .who-name, .c-who .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stats { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  a.stat-warn { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+  .stat { padding: 12px 14px; border-radius: 14px; }
+  .stat b { font-size: 21px; }
+  .stat span { font-size: 12.5px; }
   .c-score { width: 84px; }
   .who-img { max-width: 150px; height: 32px; }
   .heat { padding: 0 16px; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); }

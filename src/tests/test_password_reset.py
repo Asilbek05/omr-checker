@@ -25,7 +25,7 @@ def sign_in_teacher(app, client):
     admin = app.test_client()
     admin.get("/kirish")
     admin.post("/kirish", data={**csrf(admin), "password": "admin-password"}, follow_redirects=True)
-    assert admin.post("/boshqaruv/foydalanuvchi", data={
+    assert admin.post("/sozlamalar/oqituvchi", data={
         **csrf(admin), "name": "Sinov o‘qituvchisi", "email": EMAIL, "password": OLD_PASSWORD,
     }).status_code == 303
     client.get("/kirish")
@@ -90,7 +90,7 @@ def test_email_password_reset_is_private_and_single_use(tmp_path, sent_messages)
     owner = app.test_client()
     guest = app.test_client()
 
-    assert sign_in_teacher(app, owner).location == "/panel"
+    assert sign_in_teacher(app, owner).location == "/"
     unknown_response = request_reset(guest, "unknown@example.test")
     assert accounts.RESET_NOTICE in unknown_response
     with pytest.raises(Empty):
@@ -113,14 +113,14 @@ def test_email_password_reset_is_private_and_single_use(tmp_path, sent_messages)
     result = guest.post(path, data={**csrf(guest), "password": NEW_PASSWORD, "confirm_password": NEW_PASSWORD})
     assert (result.status_code, result.location) == (303, "/kirish")
     assert guest.get(path).status_code == 400
-    assert guest.get("/panel").status_code == 302
-    assert owner.get("/panel").status_code == 302
+    assert guest.get("/").status_code == 302
+    assert owner.get("/").status_code == 302
 
     guest.get("/kirish")
     old_login = guest.post("/kirish", data={**csrf(guest), "email": EMAIL, "password": OLD_PASSWORD})
     assert old_login.status_code == 200
     new_login = guest.post("/kirish", data={**csrf(guest), "email": EMAIL, "password": NEW_PASSWORD})
-    assert new_login.location == "/panel"
+    assert new_login.location == "/"
 
 
 def test_resend_cooldown_and_expired_link(tmp_path, sent_messages, monkeypatch):
@@ -160,7 +160,7 @@ def test_profile_password_change_revokes_pending_reset(tmp_path, sent_messages):
     })
     assert changed.status_code == 303
     assert guest.get(path).status_code == 400
-    assert owner.get("/panel").status_code == 200
+    assert owner.get("/").status_code == 200
 
 
 def test_reset_without_smtp_shows_configuration_state(tmp_path, monkeypatch):

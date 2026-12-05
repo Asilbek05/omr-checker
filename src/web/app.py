@@ -331,7 +331,7 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False, a
 
     def find_same_sheet(connection, test, number, variant, answers, name_image):
         """Bir varaqni qayta skanerlash: raqam, variant, javoblar va qo‘lyozma mos kelsa."""
-        signature = None
+        signature = name_signature(name_image)
         for row in connection.execute("""
             SELECT id, answers, variant, name_image, checked FROM results
             WHERE test_id = ? AND number IS ? AND variant IS ?
@@ -339,7 +339,6 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False, a
             pairs = [(a, b) for a, b in zip(row["answers"], answers) if a != "?" and b != "?"]
             if not pairs or sum(a == b for a, b in pairs) / len(pairs) < 0.95:
                 continue
-            signature = signature if signature is not None else name_signature(name_image)
             if same_handwriting(name_signature(row["name_image"]), signature):
                 return row
         return None
@@ -365,7 +364,8 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False, a
             "result": {
                 "id": result["id"], "url": url_for("result_page", result_id=result["id"]), "name": name,
                 "number": result["number"], "percent": grade.percent if grade else None,
-                "name_image": url_for("name_image", result_id=result["id"], v=(result["image_hash"] or "")[:8]),
+                "name_image": url_for("name_image", result_id=result["id"], v=(result["image_hash"] or "")[:8])
+                if result["has_name_image"] else None,
             },
         }
 
