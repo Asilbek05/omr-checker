@@ -1,6 +1,16 @@
 # OMRChecker
 
-Manage classes, create paper exams, scan QR-coded answer sheets, and share results.
+Teachers print one answer sheet per test, students fill it in, and a phone photo grades it. No class list is needed up front.
+
+## How it works
+
+1. **Create a test.** Set the number of questions (1–90) and up to four variants. You can type the answer key, tap it in, or photograph a sheet you filled in with the correct answers. The key can also be added after scanning.
+2. **Print the sheet.** Every student gets the same page, so you can photocopy it. Students write their name, bubble their class-register number and, when there are several variants, their variant.
+3. **Scan.** Use the camera (one tap per sheet) or upload photos and PDFs. Each sheet is graded as soon as it is uploaded. The QR code routes every sheet to its own test, so you can scan sheets from different tests in one batch.
+4. **Review.** Unclear marks are flagged. The review page shows the scanned sheet with correct, wrong and unclear answers marked. When you type a student's name once, the same register number in that class gets the name automatically in later tests.
+5. **Export.** Download results as an Excel file, and see the share of correct answers for each question.
+
+A 90-question test can use DTM scoring (1.1, 3.1 and 2.1 points per block, 189 in total).
 
 ## Run locally
 
@@ -12,17 +22,13 @@ python3 -m venv .venv
 cp .env.example .env
 ```
 
-Set `OMR_ADMIN_EMAIL` and `OMR_ADMIN_PASSWORD` in `.env` and run `.venv/bin/python -m src.web`. The first startup stores the superadmin password as a hash. Use the account settings or email recovery to change it.
+Set `OMR_ADMIN_EMAIL` and `OMR_ADMIN_PASSWORD` in `.env`, then run `.venv/bin/python -m src.web` and open <http://127.0.0.1:8000>. The admin adds teacher accounts under **Sozlamalar**. Each teacher sees only their own tests.
 
-Sign in at [the local dashboard](http://127.0.0.1:8000). In **Boshqaruv → Foydalanuvchi qo‘shish**, create a teacher account and give the teacher their email and initial password. Teachers can change their password under **Sozlamalar**. Superadmin can open each account’s workspace, see its groups, exams, and scores, and export reports. Teachers manage their own exams.
-
-SQLite data is stored in `.omr-data/` by default. Older shared groups and exams appear in the superadmin workspace. Live camera access requires localhost or HTTPS.
+The live camera requires localhost or HTTPS. On plain HTTP, phones fall back to the system camera. SQLite data is stored in `.omr-data/`.
 
 ## Password recovery
 
-Set `OMR_PUBLIC_URL` to the application's public HTTPS origin. To enable email recovery, set `OMR_SMTP_HOST` and `OMR_SMTP_FROM`, plus `OMR_SMTP_USER` and `OMR_SMTP_PASSWORD` if the relay requires authentication. The default transport is STARTTLS on port 587. Set `OMR_SMTP_SECURITY=ssl` for implicit TLS on port 465, or specify `OMR_SMTP_PORT` to override either default.
-
-Reset links expire after 30 minutes and work once. A completed reset signs out existing sessions. Keep SMTP credentials in your local environment and omit reset URLs from production access logs. Use `OMR_SECURE_COOKIES=true` for HTTPS deployments.
+Set `OMR_PUBLIC_URL` to the public HTTPS origin, plus `OMR_SMTP_HOST` and `OMR_SMTP_FROM` (and `OMR_SMTP_USER` / `OMR_SMTP_PASSWORD` if the relay requires them). The default transport is STARTTLS on port 587. Use `OMR_SMTP_SECURITY=ssl` for port 465, or set `OMR_SMTP_PORT`. Reset links expire after 30 minutes and work once. Use `OMR_SECURE_COOKIES=true` behind HTTPS.
 
 ## Tests
 
@@ -31,6 +37,4 @@ Reset links expire after 30 minutes and work once. A completed reset signs out e
 .venv/bin/python -m pytest
 ```
 
-For offline grading, run `python main.py -i <input-directory> -o outputs`.
-
-[Technical specification](docs/TZ.md) · [MIT license](LICENSE)
+[Technical specification (Uzbek)](docs/TZ.md) · [MIT license](LICENSE) · Manrope font: SIL Open Font License

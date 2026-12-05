@@ -116,7 +116,7 @@ def test_scan_without_roster_learns_names(teacher, tmp_path):
     first = scan(teacher, photo(mark(pdf, 30, "A", answers, number=7, scribble="Ali Valiyev")))
     assert len(first) == 1 and first[0]["status"] == "ok", first
     assert first[0]["result"]["percent"] == round(100 * 26 / 30)
-    assert first[0]["result"]["name"] == "№7"
+    assert first[0]["result"]["name"] == "" and first[0]["result"]["number"] == 7
 
     result_id = first[0]["result"]["id"]
     page = teacher.get(f"/natija/{result_id}")

@@ -357,12 +357,11 @@ def create_app(data_dir, password=None, secret_key=None, secure_cookies=False, a
             message = "Bu surat avval yuklangan"
         elif status == "updated":
             message = f"Yangilandi · {message}"
-        name = result["name"] or (f"№{result['number']}" if result["number"] else "")
         return {
             "status": status or state, "state": state, "message": message,
             "test": {"id": test["id"], "title": test["title"], "url": url_for("test_page", test_id=test["id"])},
             "result": {
-                "id": result["id"], "url": url_for("result_page", result_id=result["id"]), "name": name,
+                "id": result["id"], "url": url_for("result_page", result_id=result["id"]), "name": result["name"],
                 "number": result["number"], "percent": grade.percent if grade else None,
                 "name_image": url_for("name_image", result_id=result["id"], v=(result["image_hash"] or "")[:8])
                 if result["has_name_image"] else None,

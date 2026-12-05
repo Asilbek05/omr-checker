@@ -1,29 +1,26 @@
 # OMRChecker texnik topshirig‘i
 
-O‘qituvchi qog‘oz testni tayyorlaydi va tekshiradi. O‘quvchi o‘z natijasini shaxsiy havolada ko‘radi.
+O‘qituvchi qog‘oz testni telefon bilan tekshiradi. Oldindan o‘quvchilar ro‘yxatini kiritish shart emas.
 
 ## Ish jarayoni
 
-1. **Hisob.** Bitta superadmin o‘qituvchi hisobini yaratadi. O‘qituvchi o‘z kabinetida guruh va testlarini boshqaradi. Superadmin barcha kabinet, guruh, test va natijalarni ko‘ra oladi. Email orqali tiklash havolasi 30 daqiqa amal qiladi va bir marta ishlatiladi.
-2. **Guruh.** Ismlarni kiritish yoki CSV/TSV’dan olish. Tahrirlash, arxiv va testlar tarixi.
-3. **Test.** Oddiy test 5–60 savol, DTM sinovi 90 savol. A–D kalitlari, variant PDF’i va testdan nusxa olish.
-4. **Chop etish.** Guruh uchun A4 QR-blankalar. O‘quvchi paketi tegishli variant savollari va javob varaqasidan iborat.
-5. **Tekshirish.** Kamera, JPG/PNG yoki PDF. Fayllar tanlanadi va «Tekshirish» bosilgach yuklama yakuni alohida oynada ko‘rsatiladi. Shubhali javobni qo‘lda tasdiqlash yoki o‘sha varaqni qayta skanerlash mumkin.
-6. **Natija.** Variant bo‘yicha tahlil, CSV, natijani e’lon qilish va shaxsiy havola.
+1. **Test.** Nomi, sinfi (ixtiyoriy), savollar soni (1–90) va 1–4 variant. Kalit harflar bilan yoziladi, bosib belgilanadi yoki to‘g‘ri javoblar bo‘yalgan blankani suratga olib o‘qitiladi. Kalitni skanerlashdan keyin ham kiritish mumkin.
+2. **Blanka.** Har test uchun bitta A4 sahifa. Hamma o‘quvchiga bir xil, shuning uchun nusxa ko‘chirsa bo‘ladi. O‘quvchi ismini yozadi, jurnal raqamini (1–99) va variant bir nechta bo‘lsa variantini bo‘yaydi.
+3. **Skanerlash.** Kamera rejimida har varaq uchun bitta bosish. JPG/PNG/PDF fayllar tanlangan zahoti tekshiriladi. QR-kod varaqni o‘z testiga yo‘naltiradi, shuning uchun turli testlar varaqlarini birga skanerlash mumkin.
+4. **Tekshiruv.** Noaniq belgi yoki variant belgilanmagan varaq «Tekshirish kerak» bo‘ladi. Tekshiruv sahifasida varaq surati to‘g‘ri, xato va noaniq javoblar belgisi bilan ko‘rinadi.
+5. **Ismlar.** Natijalar ro‘yxatida qo‘lda yozilgan ism surati ko‘rinadi. O‘qituvchi ismni bir marta yozsa, shu sinf va jurnal raqami keyingi testlarda o‘zi to‘ladi.
+6. **Natija.** Ball, foiz, savollar bo‘yicha to‘g‘ri javoblar ulushi va Excel (.xlsx) fayli.
 
 ## Qoidalar
 
-- Oddiy testda har to‘g‘ri javob 1 ball. DTM bloklari 1,1, 3,1 va 2,1 balldan baholanadi. Maksimal ball 189. Xato va bo‘sh javob 0 ball. [Baholash mezoni](https://uzbmb.uz/upload/file/pdf/qabul2026/Baholash%20mezoni.pdf)
-- Bir guruhda 240 o‘quvchigacha. Skan yuklamasi 32 MB va 60 sahifagacha. Savollar PDF’i 8 MB gacha.
-- Variant almashganda eski QR bekor bo‘ladi. Takroriy skan saqlangan ballni almashtirmaydi. Shubhali varaqning avvalgi surati va javoblari yangi skan o‘qilgach yangilanadi.
-- Natija e’lon qilingach shaxsiy havola ishlaydi. Qayta ochilgan testni tuzatib, yana e’lon qilish mumkin.
-- SQLite ma’lumotlari va `.env` mahalliy saqlanadi. Avvalgi umumiy ma’lumotlar superadmin kabinetida ko‘rinadi.
+- Oddiy testda har to‘g‘ri javob 1 ball. 90 savollik testda DTM baholashini yoqish mumkin: bloklar 1,1, 3,1 va 2,1 ball, jami 189. Xato, bo‘sh va bir nechta bo‘yalgan javob 0 ball.
+- Bir yuklama 32 MB va 60 sahifagacha.
+- Aynan bir fayl qayta yuklansa, natija takrorlanmaydi. Shu varaqning yangi surati (raqam, variant, javoblar va qo‘lyozma mos kelsa) avvalgi natijani yangilaydi. Boshqa varaqda shu raqam bo‘lsa, ikkala qator «!» belgisini oladi.
+- Birinchi varaq skanerlangach savollar soni va variantlar qulflanadi. Kalit va nomni istalgan vaqtda o‘zgartirish mumkin, ballar darhol qayta hisoblanadi.
+- Hisoblarni admin ochadi. O‘qituvchi faqat o‘z testlarini ko‘radi. Email orqali tiklash havolasi 30 daqiqa amal qiladi va bir marta ishlatiladi.
 
 ## Qabul mezonlari
 
-- Tayyor namuna QR orqali 8/10 chiqadi.
-- 30 va 90 savollik testda ball tegishli variant kalitidan hisoblanadi.
-- Shaxsiy havola e’lon qilingach ishlaydi. E’lon qilishdan oldin natijani test egasi va superadmin ko‘ra oladi.
-- O‘qituvchi boshqa hisobning ma’lumotiga kira olmaydi. Superadmin boshqa kabinetdagi ma’lumotlarni ko‘radi, ularni kabinet egasi tahrirlaydi.
-- Parol tiklanganda eski seanslar yopiladi va o‘qituvchi yangi parol bilan kiradi.
+- Qiyshiq, soyali va shovqinli suratda 30 va 90 savollik blankalar to‘g‘ri o‘qiladi (`src/tests/test_app.py`).
+- O‘qituvchi boshqa hisobning testi, varag‘i yoki natijasiga kira olmaydi.
 - Pilotda iPhone va Android’da kamida 100 ta bosma varaqni qo‘lda tekshirilgan javoblar bilan solishtirish kerak.

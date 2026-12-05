@@ -155,15 +155,17 @@ function initScanner(root) {
       return node;
     }
     if (info.name || !info.name_image) {
-      main.append(el('b', '', info.name || 'Ism yozilmagan'));
+      main.append(el('b', '', info.name || (info.number ? `№${info.number}` : 'Ism yozilmagan')));
     } else {
       const image = el('img', 'log-name');
       image.src = info.name_image;
       image.alt = 'Qo‘lda yozilgan ism';
       main.append(image);
     }
-    const note = testId && String(result.test.id) === testId ? result.message : `${result.test.title} · ${result.message}`;
-    main.append(el('small', '', note));
+    const parts = [result.message];
+    if (info.number && (info.name || info.name_image)) parts.unshift(`№${info.number}`);
+    if (!testId || String(result.test.id) !== testId) parts.unshift(result.test.title);
+    main.append(el('small', '', parts.join(' · ')));
     node.append(icon, main);
     if (result.state === 'review') {
       const link = el('a', 'btn btn-sm btn-soft', 'Tekshirish');
@@ -182,7 +184,7 @@ function initScanner(root) {
     const result = results[results.length - 1];
     last.className = `camera-last is-${result.status === 'updated' || result.status === 'duplicate' ? 'ok' : result.state || result.status}`;
     if (result.status === 'error') last.textContent = result.message;
-    else last.textContent = [result.result.name || 'Varaq', result.message].filter(Boolean).join(' · ');
+    else last.textContent = [result.result.name || (result.result.number ? `№${result.result.number}` : 'Varaq'), result.message].join(' · ');
   }
 
   async function run(job) {

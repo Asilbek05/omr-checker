@@ -28,7 +28,7 @@ def main():
     except ValueError as error:
         parser.error(str(error))
     if not app.config["OMR_ADMIN_READY"]:
-        app.logger.warning("Superadmin hisobini ochish uchun .env faylida OMR_ADMIN_EMAIL va OMR_ADMIN_PASSWORD ni kiriting.")
+        app.logger.warning("Admin hisobini ochish uchun .env faylida OMR_ADMIN_EMAIL va OMR_ADMIN_PASSWORD ni kiriting.")
     app.run(host=args.host, port=args.port, debug=False)
 
 
