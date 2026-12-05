@@ -1,0 +1,51 @@
+{% extends 'base.html' %}
+{% block title %}{{ test.title }} · OMRChecker{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('home') }}">{{ icon('back', 18) }} Testlar</a>
+<div class="test-head">
+  <div>
+    <h1>{{ test.title }}</h1>
+    <p class="chips">
+      {% if test.class_name %}<span class="chip">{{ test.class_name }}</span>{% endif %}
+      <span class="chip">{{ test.question_count }} savol</span>
+      {% if test.variants|length > 1 %}<span class="chip">{{ test.variants|join(', ') }} variant</span>{% endif %}
+      {% if test.scoring == 'dtm' %}<span class="chip">DTM · 189 ball</span>{% endif %}
+      <span class="muted small">{{ test.created_at|day }}</span>
+    </p>
+  </div>
+  <div class="head-actions">
+    <a class="btn {{ 'btn-primary' if fresh or not items }}" href="{{ url_for('sheet', test_id=test.id) }}" target="_blank" rel="noopener">{{ icon('printer', 19) }} Blanka</a>
+    <a class="btn btn-ghost" href="{{ url_for('edit_test', test_id=test.id) }}">{{ icon('key', 19) }} Kalit</a>
+  </div>
+</div>
+
+{% if missing_keys %}
+<div class="banner banner-warn">
+  {{ icon('alert', 20) }}
+  <span>Kalit kiritilmagan{% if test.variants|length > 1 %} ({{ missing_keys|join(', ') }}){% endif %}. Skanerlayvering, ball kalit kiritilgach chiqadi.</span>
+  <a class="btn btn-sm" href="{{ url_for('edit_test', test_id=test.id) }}">Kiritish</a>
+</div>
+{% endif %}
+
+{% if not items %}
+<ol class="flow flow-inline">
+  <li><b>1</b>Blankani chop eting yoki nusxa ko‘chiring</li>
+  <li><b>2</b>O‘quvchi ismini yozib, javoblarni bo‘yaydi</li>
+  <li><b>3</b>Varaqlarni skanerlang</li>
+</ol>
+{% endif %}
+
+{% include '_scanner.html' %}
+
+<div id="natijalar" data-results data-url="{{ url_for('results_fragment', test_id=test.id) }}">
+  {% include '_results.html' %}
+</div>
+
+<footer class="test-foot">
+  <a class="btn btn-ghost btn-sm" href="{{ url_for('new_test', nusxa=test.id) }}">{{ icon('copy', 16) }} Nusxa olish</a>
+  <form method="post" action="{{ url_for('delete_test', test_id=test.id) }}" data-confirm="«{{ test.title }}» va uning barcha natijalari o‘chiriladi.">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <button class="btn btn-ghost btn-sm btn-danger" type="submit">{{ icon('trash', 16) }} Testni o‘chirish</button>
+  </form>
+</footer>
+{% endblock %}

@@ -1,0 +1,60 @@
+{% from '_ui.html' import icon %}
+{% if items %}
+<div class="stats">
+  <div class="stat"><b>{{ stats.sheets }}</b><span>varaq</span></div>
+  <div class="stat"><b>{{ stats.average ~ '%' if stats.average is not none else '—' }}</b><span>o‘rtacha</span></div>
+  <div class="stat"><b>{{ points(stats.best.points) if stats.best else '—' }}</b><span>eng yuqori ball</span></div>
+  {% if stats.review %}
+  {% set first_review = (items|selectattr('status', 'equalto', 'review')|first) %}
+  <a class="stat stat-warn" href="{{ url_for('result_page', result_id=first_review.id) }}"><b>{{ stats.review }}</b><span>tekshirish kerak {{ icon('right', 14) }}</span></a>
+  {% endif %}
+</div>
+
+<section class="card results">
+  <div class="results-head">
+    <h2>Natijalar</h2>
+    <div class="results-tools">
+      <label class="search"><span class="sr-only">Qidirish</span><input type="search" placeholder="Ism yoki №" data-filter></label>
+      <a class="btn btn-sm" href="{{ url_for('export', test_id=test.id) }}">{{ icon('download', 16) }} Excel</a>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="rtable">
+      <thead><tr><th class="c-num">№</th><th>O‘quvchi</th>{% if test.variants|length > 1 %}<th>Var.</th>{% endif %}<th class="c-score">Ball</th><th class="c-pct">Foiz</th></tr></thead>
+      <tbody>
+      {% for item in items %}
+        <tr id="r{{ item.id }}" class="is-{{ item.status }}" data-href="{{ url_for('result_page', result_id=item.id) }}" data-search="{{ item.number or '' }} {{ item.name|lower }}">
+          <td class="c-num">{{ item.number or '—' }}{% if item.repeated %}<span class="flag" title="Bu raqam bir necha varaqda">!</span>{% endif %}</td>
+          <td class="c-who"><a href="{{ url_for('result_page', result_id=item.id) }}">
+            {% if item.name %}<span class="who-name">{{ item.name }}</span>
+            {% elif item.has_name_image %}<img class="who-img" src="{{ url_for('name_image', result_id=item.id, v=(item.image_hash or '')[:8]) }}" alt="Qo‘lda yozilgan ism" loading="lazy">
+            {% else %}<span class="muted">Ism yo‘q</span>{% endif %}
+          </a></td>
+          {% if test.variants|length > 1 %}<td>{{ item.variant or '?' }}</td>{% endif %}
+          <td class="c-score">
+            {% if item.grade %}<b>{{ points(item.grade.points) }}</b><small>/{{ points(max_score) }}</small>
+            {% elif item.status == 'review' %}<span class="badge badge-warn">Tekshiring</span>
+            {% else %}<span class="badge">Kalit yo‘q</span>{% endif %}
+          </td>
+          <td class="c-pct">{% if item.grade %}<progress max="100" value="{{ item.grade.percent }}" class="p{{ (item.grade.percent // 25) if item.grade.percent < 100 else 3 }}"></progress><span>{{ item.grade.percent }}%</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted small empty-filter" data-empty hidden>Topilmadi.</p>
+</section>
+
+{% for block in analysis %}
+<section class="card analysis">
+  <div class="results-head">
+    <h2>Savollar tahlili{% if test.variants|length > 1 %} · {{ block.label }} variant{% endif %}</h2>
+    <span class="muted small">{{ block.count }} varaq bo‘yicha</span>
+  </div>
+  <div class="heat">
+    {% for number, percent in block.cells %}<span class="h{{ 0 if percent < 40 else 1 if percent < 60 else 2 if percent < 80 else 3 }}" title="{{ number }}-savol: {{ percent }}% to‘g‘ri"><b>{{ number }}</b>{{ percent }}%</span>{% endfor %}
+  </div>
+  <p class="muted small heat-legend"><i class="h0"></i>40% dan kam <i class="h1"></i>40–59 <i class="h2"></i>60–79 <i class="h3"></i>80+</p>
+</section>
+{% endfor %}
+{% endif %}

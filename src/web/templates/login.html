@@ -1,16 +1,14 @@
-{% extends 'auth_shell.html' %}
-{% from 'password_field.html' import password_field %}
+{% extends '_auth.html' %}
+{% from '_ui.html' import password_field %}
 {% block title %}Kirish · OMRChecker{% endblock %}
-{% block heading %}Hisobga kirish{% endblock %}
-{% block intro %}Superadmin bergan hisob bilan kiring.{% endblock %}
+{% block heading %}Kirish{% endblock %}
 {% block auth %}
-<form class="fields auth-fields" method="post">
+<form class="stack" method="post">
   <input type="hidden" name="csrf" value="{{ csrf() }}">
   <input type="hidden" name="next" value="{{ next_page }}">
-  <label>Email<input type="email" name="email" autocomplete="username" maxlength="254" value="{{ request.form.get('email', '') }}" placeholder="ism@markaz.uz" {{ 'required' if not allow_empty_email }}></label>
+  <label class="field"><span>Email</span><input type="email" name="email" autocomplete="username" maxlength="254" value="{{ request.form.get('email', '') }}" {{ 'required' if not allow_empty_email }} autofocus></label>
   {{ password_field('password', 'Parol', 'current-password') }}
-  <p class="auth-inline"><a href="{{ url_for('recover') }}">Parol esdan chiqdimi?</a></p>
-  <button class="button primary" type="submit">Kirish</button>
+  <button class="btn btn-primary btn-lg btn-block" type="submit">Kirish</button>
 </form>
-{% if allow_empty_email %}<p class="hint auth-help">Superadmin hisobi emailsiz sozlangan bo‘lsa, emailni bo‘sh qoldiring.</p>{% endif %}
+<p class="auth-foot"><a href="{{ url_for('recover') }}">Parolni unutdingizmi?</a></p>
 {% endblock %}

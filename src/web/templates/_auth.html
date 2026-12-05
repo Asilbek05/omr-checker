@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block body_class %}auth{% endblock %}
+{% block header %}{% endblock %}
+{% block page_class %}auth-page{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <a class="brand brand-lg" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.svg') }}" alt="" width="40" height="40"><span>OMRChecker</span></a>
+  <h1>{% block heading %}{% endblock %}</h1>
+  {% block auth %}{% endblock %}
+</section>
+{% endblock %}

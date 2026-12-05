@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% from '_ui.html' import password_field %}
+{% block title %}Sozlamalar · OMRChecker{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Sozlamalar</h1>
+  <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf() }}"><button class="btn btn-ghost" type="submit">{{ icon('logout', 18) }} Chiqish</button></form>
+</div>
+<div class="settings-grid">
+  <form class="card stack" method="post">
+    <h2>Profil</h2>
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <label class="field"><span>Ism</span><input name="name" value="{{ account.name }}" maxlength="80" required></label>
+    {% if account.email %}<label class="field"><span>Email</span><input type="email" value="{{ account.email }}" readonly></label>{% endif %}
+    <div><button class="btn btn-primary" name="action" value="name">Saqlash</button></div>
+  </form>
+  <form class="card stack" method="post">
+    <h2>Parol</h2>
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    {{ password_field('current', 'Joriy parol', 'current-password') }}
+    {{ password_field('password', 'Yangi parol (kamida 8 belgi)', 'new-password', 8) }}
+    <div><button class="btn" name="action" value="password">Yangilash</button></div>
+  </form>
+</div>
+
+{% if g.is_admin %}
+<section class="card" id="oqituvchilar">
+  <div class="results-head"><h2>O‘qituvchilar</h2><span class="muted small">{{ teachers|length }} ta</span></div>
+  {% if teachers %}
+  <div class="table-wrap"><table class="rtable plain">
+    <thead><tr><th>Ism</th><th>Email</th><th class="c-score">Testlar</th><th class="c-score">Varaqlar</th></tr></thead>
+    <tbody>{% for teacher in teachers %}<tr><td>{{ teacher.name }}</td><td class="muted">{{ teacher.email }}</td><td class="c-score">{{ teacher.tests }}</td><td class="c-score">{{ teacher.sheets }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+  <form class="add-teacher" method="post" action="{{ url_for('create_teacher') }}">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    <label class="field"><span>Ism</span><input name="name" maxlength="80" value="{{ request.form.get('name', '') if request.endpoint == 'create_teacher' else '' }}" autocomplete="off" required></label>
+    <label class="field"><span>Email</span><input type="email" name="email" maxlength="254" value="{{ request.form.get('email', '') if request.endpoint == 'create_teacher' else '' }}" autocomplete="off" required></label>
+    <label class="field"><span>Boshlang‘ich parol</span><input name="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+    <button class="btn btn-primary" type="submit">{{ icon('plus', 18) }} Qo‘shish</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

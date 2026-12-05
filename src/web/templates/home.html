@@ -1,25 +1,38 @@
 {% extends 'base.html' %}
-{% block title %}OMRChecker · Qog‘oz testlarni tekshirish{% endblock %}
+{% block title %}Testlar · OMRChecker{% endblock %}
 {% block content %}
-<section class="site-hero" aria-labelledby="hero-title">
-  <div class="site-hero-copy"><span class="site-pill">{{ icon('shield', 17) }} O‘quv markazlari va o‘qituvchilar uchun</span>
-    <h1 id="hero-title">Qog‘oz test. <em>Tayyor natija.</em></h1>
-    <p>QR-blankalarni chop eting, telefonda tekshiring va natijalarni ulashing.</p>
-    <div class="actions"><a class="button primary" href="{{ url_for('dashboard') if g.account else url_for('login') }}">{{ 'Panelni ochish' if g.account else 'Hisobga kirish' }}</a><a class="button" href="#jarayon">Jarayonni ko‘rish</a></div>
-  </div>
-  <figure class="site-demo" aria-label="Varaq tekshiruvi namunasi">
-    <div class="sample-heading"><span>{{ icon('scan', 22) }}</span><div><b>Varaq tekshiruvi</b><small>Matematika · A varianti</small></div><span class="tag good">O‘qildi</span></div>
-    <div class="sample-sheet" aria-hidden="true"><div class="sample-paper"><strong>Javob varaqasi</strong>{% for selection in [2, 4, 1, 3, 2, 1] %}<div class="sample-dots"><b>{{ loop.index }}</b>{% for option in options %}<i class="{{ 'selected' if loop.index == selection }}">{{ option }}</i>{% endfor %}</div>{% endfor %}</div></div>
-    <figcaption><span>{{ icon('check', 21) }} Natija namunasi</span><strong>24 / 30</strong></figcaption>
-  </figure>
+<div class="page-head">
+  <h1>Testlar</h1>
+  {% if cards %}<a class="btn btn-primary" href="{{ url_for('new_test') }}">{{ icon('plus', 18) }} Yangi test</a>{% endif %}
+</div>
+{% if cards %}
+<div class="test-grid">
+  {% for card in cards %}{% set test, stats = card.test, card.stats %}
+  <a class="test-card" href="{{ url_for('test_page', test_id=test.id) }}">
+    <div class="test-card-top">
+      {% if test.class_name %}<span class="chip">{{ test.class_name }}</span>{% endif %}
+      <span class="muted small">{{ test.created_at|day }}</span>
+    </div>
+    <h2>{{ test.title }}</h2>
+    <p class="muted small">{{ test.question_count }} savol{% if test.variants|length > 1 %} · {{ test.variants|length }} variant{% endif %}</p>
+    <div class="test-card-stats">
+      <span><b>{{ stats.sheets }}</b> varaq</span>
+      {% if stats.average is not none %}<span><b>{{ stats.average }}%</b> o‘rtacha</span>{% endif %}
+      {% if stats.review %}<span class="badge badge-warn">{{ stats.review }} tekshirish</span>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="welcome card">
+  <img class="welcome-art" src="{{ url_for('static', filename='sheet.svg') }}" alt="" width="132" height="160">
+  <h2>Birinchi testni yarating</h2>
+  <ol class="flow">
+    <li><b>1</b>Test yarating</li>
+    <li><b>2</b>Blankani chop eting</li>
+    <li><b>3</b>Telefonda skanerlang</li>
+  </ol>
+  <a class="btn btn-primary btn-lg" href="{{ url_for('new_test') }}">{{ icon('plus', 20) }} Yangi test</a>
 </section>
-<section id="jarayon" class="site-section">
-  <h2>Bitta sinov qanday o‘tadi?</h2>
-  <div class="feature-grid">
-    <article class="feature tone-violet"><span>{{ icon('paper', 24) }}</span><h3>Testni tayyorlang</h3><p>Excel ro‘yxati, variant kalitlari va QR-blankalar.</p></article>
-    <article class="feature tone-yellow"><span>{{ icon('camera', 24) }}</span><h3>Varaqlarni tekshiring</h3><p>Kamera, surat yoki PDF. Shubhali javobni tasdiqlang.</p></article>
-    <article class="feature tone-blue"><span>{{ icon('chart', 24) }}</span><h3>Natija bilan ishlang</h3><p>Xatolar tahlili, CSV va shaxsiy havola.</p></article>
-  </div>
-</section>
-<section id="formatlar" class="site-section format-band"><div><h2>Sinflarga ham, DTM sinoviga ham</h2><p>Har variantning alohida kaliti va savollar PDF’i bo‘ladi.</p></div><div class="format-summary"><strong>5–60</strong><span>Oddiy test savollari</span></div><div class="format-summary"><strong>90</strong><span>DTM sinovi · 189 ball</span></div></section>
+{% endif %}
 {% endblock %}

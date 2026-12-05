@@ -1,17 +1,63 @@
 {% extends 'base.html' %}
-{% block title %}Natija | OMRChecker{% endblock %}
+{% block title %}{{ result.name or 'Varaq' }} · {{ test.title }}{% endblock %}
+{% set count = test.question_count %}
+{% set key = verdict.key or keys.get(result.variant or '', '') %}
 {% block content %}
-{% if private %}<a class="back" href="{{ url_for('exam_detail', exam_id=exam.id, _anchor='natijalar') }}">Natijalarga qaytish</a>{% endif %}
-<section class="panel standalone-card public-result">
-  <p class="result-label">{{ exam.title }} · {{ paper.variant }} varianti</p>
-  <h1>{{ paper.student_name }}</h1>
-  <div class="score-card"><span>Test natijasi</span><strong>{{ points(paper.score) }}<small> / {{ points(max_score) }} ball</small></strong><progress max="{{ max_score }}" value="{{ paper.score }}" aria-label="To‘plangan ball"></progress></div>
-  <dl class="result-counts"><div><dt>To‘g‘ri</dt><dd>{{ correct }}</dd></div><div><dt>Xato</dt><dd>{{ wrong|length - blank }}</dd></div><div><dt>Bo‘sh</dt><dd>{{ blank }}</dd></div></dl>
-  {% if wrong %}
-  <details class="result-detail" open><summary>Xatolar va bo‘sh javoblar · {{ wrong|length }}</summary>
-    <ul>{% for number, given, correct_answer in wrong %}<li><strong>{{ number }}-savol</strong><span class="{{ 'wrong-answer' if given else 'hint' }}">{{ given or 'Bo‘sh' }}</span><span class="correct-answer">To‘g‘risi {{ correct_answer }}</span></li>{% endfor %}</ul>
-  </details>
-  {% endif %}
-  {% if private and exam.published %}<div><a class="button small" data-copy href="{{ url_for('student_result', token=paper.result_token) }}">{{ icon('link', 16) }} <span>Shaxsiy havola</span></a></div>{% endif %}
-</section>
+<div class="result-nav">
+  <a class="back" href="{{ url_for('test_page', test_id=test.id, _anchor='r' ~ result.id) }}">{{ icon('back', 18) }} {{ test.title }}</a>
+  <div class="pager">
+    {% if previous %}<a class="btn btn-ghost btn-icon" href="{{ url_for('result_page', result_id=previous) }}" aria-label="Oldingi varaq">{{ icon('left', 18) }}</a>{% endif %}
+    {% if following %}<a class="btn btn-ghost btn-icon" href="{{ url_for('result_page', result_id=following) }}" aria-label="Keyingi varaq">{{ icon('right', 18) }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="result-layout">
+  <figure class="sheet-view card">
+    <a href="{{ url_for('sheet_image', result_id=result.id) }}" target="_blank" rel="noopener"><img src="{{ url_for('sheet_image', result_id=result.id) }}" alt="Skanerlangan varaq"></a>
+    <figcaption class="legend small"><i class="lg-ok"></i>to‘g‘ri <i class="lg-bad"></i>xato <i class="lg-key"></i>to‘g‘ri javob <i class="lg-warn"></i>noaniq</figcaption>
+  </figure>
+
+  <form class="card result-form" method="post" data-review data-key="{{ key }}" data-scoring="{{ test.scoring }}" data-max="{{ max_score }}">
+    <input type="hidden" name="csrf" value="{{ csrf() }}">
+    {% if result.has_name_image %}<img class="name-img" src="{{ url_for('name_image', result_id=result.id, v=(result.image_hash or '')[:8]) }}" alt="Qo‘lda yozilgan ism">{% endif %}
+    <div class="who-row">
+      <label class="field grow"><span>Ism</span><input name="name" value="{{ result.name }}" maxlength="80" placeholder="Ism, familiya" autocomplete="off" {{ 'autofocus' if not result.name and verdict.status != 'review' }}></label>
+      <label class="field num"><span>№</span><input name="number" value="{{ result.number or '' }}" inputmode="numeric" maxlength="2" pattern="[0-9]{1,2}" autocomplete="off"></label>
+    </div>
+    {% if test.variants|length > 1 %}
+    <div class="field">
+      <span>Variant{% if not result.variant %} <em class="warn-text">belgilanmagan</em>{% endif %}</span>
+      <div class="segmented" data-variant-pick>{% for label in test.variants %}<label><input type="radio" name="variant" value="{{ label }}" data-key="{{ keys.get(label, '') }}" {{ 'checked' if result.variant == label }}><span>{{ label }}</span></label>{% endfor %}</div>
+    </div>
+    {% endif %}
+
+    <div class="score-box" data-score>
+      {% if verdict.grade %}<b>{{ points(verdict.grade.points) }}</b><span>/ {{ points(max_score) }} ball · {{ verdict.grade.percent }}%</span>
+      {% elif not key %}<span>Kalit kiritilmagan</span>
+      {% else %}<span>Noaniq javoblarni belgilang</span>{% endif %}
+    </div>
+
+    {% set unclear = result.answers.count('?') %}
+    {% if unclear %}<p class="banner banner-warn small">{{ icon('alert', 18) }} {{ unclear }} ta javob noaniq. Rasmga qarab to‘g‘risini bosing.</p>{% endif %}
+
+    <div class="answers" data-answers>
+      {% for answer in result.answers %}{% set n = loop.index %}
+      <div class="aq {{ 'is-unclear' if answer in '?*' }}" data-q="{{ n }}">
+        <span class="aq-n">{{ n }}</span>
+        <input type="radio" name="q{{ n }}" value="-" class="aq-blank" {{ 'checked' if answer == '-' }} aria-label="{{ n }}-savol bo‘sh">
+        {% for option in options %}<label class="{{ 'is-key' if key and key[n - 1] == option }}"><input type="radio" name="q{{ n }}" value="{{ option }}" {{ 'checked' if answer == option }}><span>{{ option }}</span></label>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="form-bar">
+      <button class="btn btn-primary btn-lg" type="submit" name="next" value="1">{{ icon('check', 20) }} Saqlash{% if pending %} · keyingi ({{ pending }}){% endif %}</button>
+    </div>
+  </form>
+</div>
+
+<form class="result-delete" method="post" action="{{ url_for('delete_result', result_id=result.id) }}" data-confirm="Bu varaq natijalardan o‘chiriladi.">
+  <input type="hidden" name="csrf" value="{{ csrf() }}">
+  <button class="btn btn-ghost btn-sm btn-danger" type="submit">{{ icon('trash', 16) }} Varaqni o‘chirish</button>
+</form>
 {% endblock %}

@@ -6,11 +6,11 @@ from secrets import token_urlsafe
 from threading import Lock
 from time import monotonic, time
 
-from flask import flash, g, redirect, render_template, request, session, url_for
+from flask import abort, flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .reset_mail import PasswordResetMailer, SMTPSettings
-from .store import checked_title
+from .store import clean_text
 
 
 RESET_LIFETIME = 30 * 60
@@ -43,7 +43,7 @@ def destination():
     value = request.values.get("next", "")
     if value.startswith("/") and not value.startswith("//") and "\\" not in value and not any(ord(c) < 32 for c in value):
         return value
-    return url_for("dashboard")
+    return url_for("home")
 
 
 def validate_password(password):
@@ -67,14 +67,14 @@ def initialize_admin(connection, password, email):
                     return False
                 validate_password(password)
                 connection.execute("""
-                    UPDATE accounts SET name = 'Superadmin', email = ?, password_hash = ?
+                    UPDATE accounts SET name = 'Admin', email = ?, password_hash = ?
                     WHERE id = ? AND password_hash = ''
                 """, (checked_email(email) if email else "", generate_password_hash(password), ADMIN_ID))
             elif not admin["email"] and email:
                 connection.execute("UPDATE accounts SET email = ? WHERE id = ? AND email = ''",
                                    (checked_email(email), ADMIN_ID))
     except sqlite3.IntegrityError as error:
-        raise ValueError("Superadmin uchun boshqa hisoblarda ishlatilmagan email kiriting.") from error
+        raise ValueError("Admin uchun boshqa hisoblarda ishlatilmagan email kiriting.") from error
     return True
 
 
@@ -122,12 +122,6 @@ def install_accounts(app, db):
         admin = db().execute("SELECT email, password_hash FROM accounts WHERE id = ?", (ADMIN_ID,)).fetchone()
         return render_template("login.html", allow_empty_email=bool(admin["password_hash"] and not admin["email"]),
                                next_page=destination())
-
-    @app.route("/royxatdan-otish", methods=["GET", "POST"])
-    def register():
-        if request.method == "GET":
-            flash("Kirish uchun hisobni superadmin ochadi.", "info")
-        return redirect(url_for("dashboard" if g.account is not None else "login"), 303)
 
     @app.route("/parolni-tiklash", methods=["GET", "POST"])
     def recover():
@@ -190,17 +184,28 @@ def install_accounts(app, db):
                 flash(str(error), "error")
         return render_template("reset_password.html", valid=True)
 
+    def teachers():
+        return db().execute("""
+            SELECT a.id, a.name, a.email, count(DISTINCT t.id) AS tests, count(r.id) AS sheets
+            FROM accounts a LEFT JOIN tests t ON t.owner_id = a.id LEFT JOIN results r ON r.test_id = t.id
+            WHERE a.id != 0 GROUP BY a.id ORDER BY a.id DESC
+        """).fetchall()
+
+    def settings_page(status=200):
+        return render_template("settings.html", account=g.account,
+                               teachers=teachers() if g.is_admin else []), status
+
     @app.route("/sozlamalar", methods=["GET", "POST"])
     def profile():
         account = g.account
         if request.method == "POST":
             try:
-                name = checked_title(request.form.get("name", account["name"]), "Ism")
                 action = request.form.get("action")
                 if action == "name":
+                    name = clean_text(request.form.get("name", ""), "Ism", 2, 80)
                     with db() as connection:
                         connection.execute("UPDATE accounts SET name = ? WHERE id = ?", (name, account["id"]))
-                    flash("Profil yangilandi.", "success")
+                    flash("Saqlandi.", "success")
                 elif action == "password":
                     current = request.form.get("current", "")
                     if len(current) > 128 or not check_password_hash(account["password_hash"], current):
@@ -214,14 +219,35 @@ def install_accounts(app, db):
                             WHERE id = ? AND session_version = ?
                         """, (password_hash, account["id"], account["session_version"]))
                         if not changed.rowcount:
-                            raise ValueError("Sozlamalar boshqa oynada yangilandi. Qayta kiring.")
+                            raise ValueError("Sozlamalar boshqa oynada o‘zgargan. Qayta kiring.")
                         connection.execute("DELETE FROM password_resets WHERE account_id = ?", (account["id"],))
-                    sign_in(lookup(account["email"]))
+                    sign_in(db().execute("SELECT * FROM accounts WHERE id = ?", (account["id"],)).fetchone())
                     flash("Parol yangilandi.", "success")
             except ValueError as error:
                 flash(str(error), "error")
             return redirect(url_for("profile"), 303)
-        return render_template("profile.html", account=account)
+        return settings_page()
+
+    @app.post("/sozlamalar/oqituvchi")
+    def create_teacher():
+        if not g.is_admin:
+            abort(403)
+        try:
+            name = clean_text(request.form.get("name", ""), "Ism", 2, 80)
+            email = checked_email(request.form.get("email", ""))
+            password = request.form.get("password", "")
+            validate_password(password)
+            with db() as connection:
+                connection.execute("INSERT INTO accounts(name, email, password_hash) VALUES(?, ?, ?)",
+                                   (name, email, generate_password_hash(password)))
+        except ValueError as error:
+            flash(str(error), "error")
+            return settings_page(400)
+        except sqlite3.IntegrityError:
+            flash("Bu email bilan hisob allaqachon bor.", "error")
+            return settings_page(409)
+        flash(f"{name} uchun hisob ochildi. Email va parolni o‘qituvchiga bering.", "success")
+        return redirect(url_for("profile", _anchor="oqituvchilar"), 303)
 
     @app.post("/chiqish")
     def logout():

@@ -1,0 +1,25 @@
+<section class="scanner card" data-scanner data-csrf="{{ csrf() }}" data-endpoint="{{ url_for('scan') }}" {% if test %}data-test="{{ test.id }}"{% endif %}>
+  <div class="scanner-drop" data-drop>
+    <div class="scanner-copy">
+      <span class="scanner-icon">{{ icon('scan', 26) }}</span>
+      <div><b>Varaqlarni skanerlang</b><span class="muted small">Rasm yoki PDF tanlang. Darhol tekshiriladi.</span></div>
+    </div>
+    <div class="scanner-actions">
+      <button class="btn btn-primary btn-lg" type="button" data-camera>{{ icon('camera', 20) }} Kamera</button>
+      <label class="btn btn-lg">{{ icon('upload', 20) }} Fayl<input type="file" multiple accept="image/*,application/pdf" data-files hidden></label>
+      <input type="file" accept="image/*" capture="environment" data-native-camera hidden>
+    </div>
+  </div>
+  <ul class="scan-log" data-log aria-live="polite"></ul>
+  <noscript><p class="note">Skanerlash uchun brauzerda JavaScript yoqilgan bo‘lishi kerak.</p></noscript>
+  <dialog class="camera" data-camera-dialog aria-label="Kamera">
+    <video playsinline muted autoplay></video>
+    <div class="camera-guide" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="camera-top">
+      <span class="camera-count" data-camera-count>0 varaq</span>
+      <button class="btn btn-light" type="button" data-camera-close>Tayyor</button>
+    </div>
+    <div class="camera-last" data-camera-last>To‘rt burchakdagi kvadrat ko‘rinsin</div>
+    <button class="shutter" type="button" data-shutter aria-label="Suratga olish"></button>
+  </dialog>
+</section>

@@ -1,5 +1,9 @@
 {% extends 'base.html' %}
-{% block title %}Xabar | OMRChecker{% endblock %}
+{% block title %}OMRChecker{% endblock %}
 {% block content %}
-<section class="panel standalone-card"><span class="brand-icon">{{ icon('scan') }}</span><h1>OMRChecker</h1><p>{{ message }}</p>{% if g.account %}<a class="button" href="{{ url_for('dashboard') }}">Panelga qaytish</a>{% endif %}</section>
+<section class="notice card">
+  <span class="notice-icon">{{ icon('alert', 26) }}</span>
+  <p>{{ message }}</p>
+  <a class="btn" href="{{ url_for('home') if g.account else url_for('login') }}">{{ icon('back', 18) }} Bosh sahifa</a>
+</section>
 {% endblock %}
